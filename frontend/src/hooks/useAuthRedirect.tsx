@@ -1,35 +1,25 @@
 import { useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { RootState } from '../store'; // Adjust the import path as necessary
-import { loginSuccess, logout } from '../features/auth/authSlice';
-import { authService } from '../features/api/authService';
+import type { AppDispatch, RootState } from '../store';
+import { restoreSession } from '../features/auth/restoreSession';
 
 const useAuthRedirect = () => {
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const user = useSelector((state: RootState) => state.auth.user);
+  const status = useSelector((state: RootState) => state.auth.status);
 
   useEffect(() => {
-    const checkUserAuthentication = async () => {
-      if (!user) {
-        const storedUser = localStorage.getItem('user');
-        if (storedUser) {
-          dispatch(loginSuccess(JSON.parse(storedUser)));
-        } else {
-          try {
-            const userInfo = await authService.getUserInfo();
-            dispatch(loginSuccess(userInfo));
-          } catch (error) {
-            dispatch(logout());
-            navigate('/login');
-          }
-        }
-      }
-    };
+    if (!user && status === 'idle') {
+      restoreSession(dispatch).catch(() => undefined);
+      return;
+    }
 
-    checkUserAuthentication();
-  }, [user, dispatch, navigate]);
+    if (status === 'unauthenticated') {
+      navigate('/login');
+    }
+  }, [dispatch, navigate, status, user]);
 };
 
-export default useAuthRedirect; 
+export default useAuthRedirect;

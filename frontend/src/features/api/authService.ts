@@ -4,6 +4,7 @@ import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { loginSuccess, logout as logoutAction } from '../../features/auth/authSlice';
 import { store } from '../../store';
 import { firebaseApp } from '../../lib/firebase';
+import type { AuthUser } from '../auth/authSlice';
 
 interface LoginCredentials {
   email: string;
@@ -49,23 +50,6 @@ export const authService = {
     });
   },
 
-  refresh: async () => {
-    try {
-      const response = await fetch(API_ENDPOINTS.auth.refresh, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (response.ok) {
-        const userInfo = await authService.getUserInfo();
-        store.dispatch(loginSuccess(userInfo));
-      } else {
-        store.dispatch(logoutAction());
-      }
-    } catch (error) {
-      store.dispatch(logoutAction());
-    }
-  },
-
   passwordReset: async (email: string) => {
     return baseService.request(API_ENDPOINTS.auth.passwordReset, {
       method: 'POST',
@@ -109,11 +93,11 @@ export const authService = {
     });
   },
 
-  getUserInfo: async () => {
+  getUserInfo: async (): Promise<AuthUser> => {
     const response = await baseService.request(API_ENDPOINTS.auth.userInfo, {
       method: 'GET',
     });
-    return response;
+    return response as AuthUser;
   },
 
   deleteUser: async () => {

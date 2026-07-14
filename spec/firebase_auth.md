@@ -115,10 +115,10 @@
 
 #### テスト項目
 
-- [ ] アプリ起動時に `session-user` API を使って認証状態を初期化する。
-- [ ] Redux の認証 state が `firebase_uid` を保持できる。
-- [ ] 401 発生時に旧 refresh endpoint を再試行しない。
-- [ ] 認証 state 更新時に `localStorage` へ user 情報を書き込まない。
+- [x] アプリ起動時に `session-user` API を使って認証状態を初期化する。
+- [x] Redux の認証 state が `firebase_uid` を保持できる。
+- [x] 401 発生時に旧 refresh endpoint を再試行しない。
+- [x] 認証 state 更新時に `localStorage` へ user 情報を書き込まない。
 
 ### Unit 7: 不要な認証・プロフィール機能の削除
 

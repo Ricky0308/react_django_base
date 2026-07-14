@@ -1,31 +1,41 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit'
 
-interface User {
+export interface AuthUser {
   id: string | null;
-  email: string | null;
-  username: string | null;
+  firebase_uid: string;
 }
 
+export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'unauthenticated';
+
 interface AuthState {
-  user: User | null;
+  user: AuthUser | null;
+  status: AuthStatus;
 }
 
 const initialState: AuthState = {
   user: null,
+  status: 'idle',
 }
 
 const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginSuccess(state, action: PayloadAction<User>) {
+    authCheckStarted(state) {
+      if (state.status !== 'authenticated') {
+        state.status = 'loading'
+      }
+    },
+    loginSuccess(state, action: PayloadAction<AuthUser>) {
       state.user = action.payload
+      state.status = 'authenticated'
     },
     logout(state) {
       state.user = null
+      state.status = 'unauthenticated'
     },
   },
 })
 
-export const { loginSuccess, logout } = authSlice.actions
-export default authSlice.reducer 
+export const { authCheckStarted, loginSuccess, logout } = authSlice.actions
+export default authSlice.reducer

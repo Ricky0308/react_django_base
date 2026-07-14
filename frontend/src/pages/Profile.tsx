@@ -16,8 +16,7 @@ const Profile: React.FC = () => {
           {user ? (
             <div className="space-y-2">
               <p><strong>ID:</strong> {user.id}</p>
-              <p><strong>Email:</strong> {user.email}</p>
-              <p><strong>Username:</strong> {user.username}</p>
+              <p><strong>Firebase UID:</strong> {user.firebase_uid}</p>
             </div>
           ) : (
             <p>Loading...</p>

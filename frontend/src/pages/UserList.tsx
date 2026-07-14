@@ -25,7 +25,7 @@ const UserList: React.FC = () => {
       {message && <p>{message}</p>}
       <ul>
         {users.map((user) => (
-          <li key={user.id}>{user.email}</li>
+          <li key={user.id}>{user.firebase_uid}</li>
         ))}
       </ul>
     </div>
