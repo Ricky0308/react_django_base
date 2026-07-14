@@ -1,10 +1,12 @@
 from unittest.mock import patch, sentinel
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
@@ -198,3 +200,131 @@ class FirebaseSessionAuthenticationTests(TestCase):
 
         initialize_firebase_admin_mock.assert_called_once()
         verify_session_cookie_mock.assert_called_once_with("invalid-session-cookie", check_revoked=True)
+
+
+class FirebaseSessionApiTests(TestCase):
+    def setUp(self):
+        self.user_model = get_user_model()
+        self.session_cookie_name = settings.FIREBASE_SESSION_COOKIE_NAME
+        self.session_login_url = reverse("session-login")
+        self.session_logout_url = reverse("session-logout")
+        self.session_user_url = reverse("session-user")
+        self.csrf_token = "test-csrf-token"
+
+    def _csrf_headers(self):
+        self.client.cookies[settings.CSRF_COOKIE_NAME] = self.csrf_token
+        return {settings.CSRF_HEADER_NAME: self.csrf_token}
+
+    @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.create_session_cookie")
+    @patch("authentication.views.firebase_auth.verify_id_token")
+    def test_session_login_returns_cookie_for_valid_id_token(
+        self,
+        verify_id_token_mock,
+        create_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """有効な ID token で session cookie を発行できる。"""
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        create_session_cookie_mock.return_value = "firebase-session-cookie"
+
+        response = self.client.post(
+            self.session_login_url,
+            {"id_token": "valid-id-token"},
+            **self._csrf_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"firebase_uid": "firebase-user-1"})
+        self.assertTrue(self.user_model.objects.filter(firebase_uid="firebase-user-1").exists())
+        self.assertIn(self.session_cookie_name, response.cookies)
+        self.assertEqual(response.cookies[self.session_cookie_name].value, "firebase-session-cookie")
+        self.assertTrue(response.cookies[self.session_cookie_name]["httponly"])
+        self.assertEqual(
+            int(response.cookies[self.session_cookie_name]["max-age"]),
+            settings.FIREBASE_SESSION_COOKIE_MAX_AGE,
+        )
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_id_token_mock.assert_called_once_with("valid-id-token")
+        create_session_cookie_mock.assert_called_once_with(
+            "valid-id-token",
+            expires_in=timedelta(seconds=settings.FIREBASE_SESSION_COOKIE_MAX_AGE),
+        )
+
+    @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.verify_id_token", side_effect=Exception("invalid"))
+    def test_session_login_rejects_invalid_id_token(
+        self,
+        verify_id_token_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """無効な ID token は認証エラーになる。"""
+        response = self.client.post(
+            self.session_login_url,
+            {"id_token": "invalid-id-token"},
+            **self._csrf_headers(),
+        )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()["detail"], "Invalid Firebase ID token.")
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_id_token_mock.assert_called_once_with("invalid-id-token")
+
+    @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.create_session_cookie")
+    @patch("authentication.views.firebase_auth.verify_id_token")
+    def test_session_login_reuses_existing_user(
+        self,
+        verify_id_token_mock,
+        create_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """同じ uid の既存 User があれば再利用する。"""
+        self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        create_session_cookie_mock.return_value = "firebase-session-cookie"
+
+        response = self.client.post(
+            self.session_login_url,
+            {"id_token": "valid-id-token"},
+            **self._csrf_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.user_model.objects.filter(firebase_uid="firebase-user-1").count(), 1)
+        initialize_firebase_admin_mock.assert_called_once()
+
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie")
+    def test_session_user_returns_firebase_uid_for_authenticated_request(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """認証済みの session-user は firebase_uid を返す。"""
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        self.client.cookies[self.session_cookie_name] = "valid-session-cookie"
+
+        response = self.client.get(self.session_user_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"firebase_uid": "firebase-user-1"})
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_session_cookie_mock.assert_called_once_with("valid-session-cookie", check_revoked=True)
+
+    def test_session_user_returns_401_for_unauthenticated_request(self):
+        """未認証の session-user は 401 を返す。"""
+        response = self.client.get(self.session_user_url)
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_session_logout_deletes_session_cookie(self):
+        """session-logout は session cookie を削除する。"""
+        self.client.cookies[self.session_cookie_name] = "valid-session-cookie"
+
+        response = self.client.post(self.session_logout_url, **self._csrf_headers())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(self.session_cookie_name, response.cookies)
+        self.assertEqual(response.cookies[self.session_cookie_name].value, "")
+        self.assertEqual(str(response.cookies[self.session_cookie_name]["max-age"]), "0")

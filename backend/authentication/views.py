@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from rest_framework import status, serializers, exceptions, generics
 from rest_framework_simplejwt import views as jwt_views
 from rest_framework_simplejwt import exceptions as jwt_exp
@@ -25,8 +26,6 @@ from drf_yasg import openapi
 from config.permissions import IsAccessingOwnAccount
 from django.contrib.auth import get_user_model
 
-from.serializers import AuthUserSerializer, DeprecatedAuthActionSerializer, UserSerializer
-
 from django.utils.encoding import force_bytes, force_str
 from django.utils.html import strip_tags
 from django.template.loader import render_to_string
@@ -48,7 +47,19 @@ from rest_framework.decorators import api_view
 from rest_framework.authentication import TokenAuthentication
 
 from django.utils import timezone
+from firebase_admin import auth as firebase_auth
 
+from config.firebase import (
+    get_firebase_session_cookie_settings,
+    initialize_firebase_admin,
+)
+
+from.serializers import (
+    AuthUserSerializer,
+    DeprecatedAuthActionSerializer,
+    FirebaseSessionLoginSerializer,
+    UserSerializer,
+)
 User = get_user_model()
 
 
@@ -183,6 +194,96 @@ class UserActivationView(APIView):
     def validate_activation_token(self, user, token):
         token_generator = default_token_generator
         return token_generator.check_token(user, token)
+
+
+class FirebaseSessionLoginView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    @swagger_auto_schema(
+        operation_description="Firebase ID token を検証して session cookie を発行する。",
+        request_body=FirebaseSessionLoginSerializer,
+        responses={
+            200: openapi.Response(
+                description="Session cookie issued.",
+                examples={
+                    "application/json": {
+                        "firebase_uid": "firebase-user-1",
+                    }
+                },
+            ),
+            400: "Missing id token.",
+            401: "Invalid Firebase ID token.",
+        },
+    )
+    def post(self, request):
+        serializer = FirebaseSessionLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        # session cookieを発行
+        initialize_firebase_admin()
+        id_token = serializer.validated_data["id_token"]
+        try:
+            decoded_claims = firebase_auth.verify_id_token(id_token)
+            session_cookie_settings = get_firebase_session_cookie_settings()
+            session_cookie = firebase_auth.create_session_cookie(
+                id_token,
+                expires_in=timedelta(seconds=session_cookie_settings["max_age"]),
+            )
+        except Exception:
+            return Response(
+                {"detail": "Invalid Firebase ID token."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        # firebaseのuidからユーザーを取得
+        firebase_uid = decoded_claims.get("uid")
+        if not firebase_uid:
+            return Response(
+                {"detail": "Firebase ID token is missing uid."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        user, _ = User.objects.get_or_create(firebase_uid=firebase_uid)
+        response = Response(
+            {"firebase_uid": user.firebase_uid},
+            status=status.HTTP_200_OK,
+        )
+        
+        # userのリクエストにsession cookieを紐づける
+        response.set_cookie(
+            session_cookie_settings["name"],
+            session_cookie,
+            max_age=session_cookie_settings["max_age"],
+            httponly=True,
+            secure=session_cookie_settings["secure"],
+            samesite=session_cookie_settings["samesite"],
+        )
+        return response
+
+
+class FirebaseSessionLogoutView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        session_cookie_name = get_firebase_session_cookie_settings()["name"]
+        response = Response(
+            {"message": "Successfully signed out."},
+            status=status.HTTP_200_OK,
+        )
+        response.delete_cookie(session_cookie_name)
+        return response
+
+
+class FirebaseSessionUserView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(
+            {"firebase_uid": request.user.firebase_uid},
+            status=status.HTTP_200_OK,
+        )
 
 @method_decorator(name='list', decorator=swagger_auto_schema(
     operation_description="description from swagger_auto_schema via method_decorator"

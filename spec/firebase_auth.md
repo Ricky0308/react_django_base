@@ -85,12 +85,12 @@
 
 #### テスト項目
 
-- [ ] `session-login` に有効な ID token を送ると 200 が返り、session cookie が発行される。
-- [ ] `session-login` に無効な ID token を送ると 401 または 400 が返る。
-- [ ] `session-login` 成功時に `firebase_uid` を持つ User が作成または再利用される。
-- [ ] `session-user` は認証済みリクエストで `firebase_uid` を返す。
-- [ ] `session-user` は未認証リクエストで 401 を返す。
-- [ ] `session-logout` は session cookie を削除する。
+- [x] `session-login` に有効な ID token を送ると 200 が返り、session cookie が発行される。
+- [x] `session-login` に無効な ID token を送ると 401 または 400 が返る。
+- [x] `session-login` 成功時に `firebase_uid` を持つ User が作成または再利用される。
+- [x] `session-user` は認証済みリクエストで `firebase_uid` を返す。
+- [x] `session-user` は未認証リクエストで 401 を返す。
+- [x] `session-logout` は session cookie を削除する。
 
 ### Unit 5: フロントエンドのログイン処理切り替え
 

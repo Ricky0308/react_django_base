@@ -31,6 +31,9 @@ class FirebaseSessionAuthentication(BaseAuthentication):
 
         user, _ = User.objects.get_or_create(firebase_uid=firebase_uid)
         return (user, None)
+
+    def authenticate_header(self, request):
+        return get_firebase_session_cookie_settings()["name"]
     
 class UserActivationAuthentication(BaseAuthentication):
     def authenticate(self, request):

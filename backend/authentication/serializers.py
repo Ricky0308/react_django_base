@@ -19,6 +19,11 @@ class DeprecatedAuthActionSerializer(serializers.Serializer):
     def validate(self, attrs):
         raise serializers.ValidationError(DEPRECATED_AUTH_MESSAGE)
 
+
+class FirebaseSessionLoginSerializer(serializers.Serializer):
+    id_token = serializers.CharField()
+
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

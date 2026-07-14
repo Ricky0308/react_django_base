@@ -1,13 +1,31 @@
-from authentication.views import TokenObtainView, TokenRefresh, PasswordResetView, PasswordResetConfirmView
-from rest_framework.routers import DefaultRouter
 from django.urls import path
-from .views import AuthUserViewSet, UserSignUpView, UserActivationView, SignOutView, UserDeleteView, UserInfoView, EmailChangeView, EmailChangeConfirmView, UserUpdateView
+from .views import (
+    AuthUserViewSet,
+    EmailChangeConfirmView,
+    EmailChangeView,
+    FirebaseSessionLoginView,
+    FirebaseSessionLogoutView,
+    FirebaseSessionUserView,
+    SignOutView,
+    TokenObtainView,
+    TokenRefresh,
+    UserActivationView,
+    UserDeleteView,
+    UserInfoView,
+    UserSignUpView,
+    UserUpdateView,
+    PasswordResetView,
+    PasswordResetConfirmView,
+)
 from rest_framework.routers import DefaultRouter
 
 
 urlpatterns = [
     path('token/', TokenObtainView.as_view()),
     path('token/refresh/', TokenRefresh.as_view()), 
+    path('session-login/', FirebaseSessionLoginView.as_view(), name='session-login'),
+    path('session-logout/', FirebaseSessionLogoutView.as_view(), name='session-logout'),
+    path('session-user/', FirebaseSessionUserView.as_view(), name='session-user'),
     
     path('sign-up/', UserSignUpView.as_view(), name='sign-up'),
     path('user-activate/<str:uidb64>/<str:token>/', UserActivationView.as_view(), name='user-activate'),
