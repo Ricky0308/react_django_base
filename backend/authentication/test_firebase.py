@@ -1,8 +1,11 @@
 from unittest.mock import patch, sentinel
 
 from django.core.exceptions import ImproperlyConfigured
-from django.test import SimpleTestCase, override_settings
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
+from django.test import SimpleTestCase, TestCase, override_settings
 
+from authentication.serializers import UserSerializer
 from config.firebase import (
     get_firebase_credentials_dict,
     get_firebase_session_cookie_settings,
@@ -17,6 +20,7 @@ class FirebaseConfigTests(SimpleTestCase):
         FIREBASE_PRIVATE_KEY=None,
     )
     def test_missing_firebase_settings_raise_clear_error(self):
+        """Firebase 設定が欠けている場合に明確な設定エラーを返す。"""
         with self.assertRaises(ImproperlyConfigured) as exc:
             get_firebase_credentials_dict()
 
@@ -37,6 +41,7 @@ class FirebaseConfigTests(SimpleTestCase):
         initialize_app_mock,
         certificate_mock,
     ):
+        """Firebase Admin 初期化時に settings の値が credentials へ渡される。"""
         with patch("config.firebase.firebase_admin._apps", []):
             app = initialize_firebase_admin()
 
@@ -61,6 +66,7 @@ class FirebaseConfigTests(SimpleTestCase):
         FIREBASE_SESSION_COOKIE_SAMESITE="None",
     )
     def test_session_cookie_settings_are_exposed(self):
+        """session cookie 用の設定値をまとめて取得できる。"""
         self.assertEqual(
             get_firebase_session_cookie_settings(),
             {
@@ -70,3 +76,31 @@ class FirebaseConfigTests(SimpleTestCase):
                 "samesite": "None",
             },
         )
+
+
+class FirebaseUserModelTests(TestCase):
+    def setUp(self):
+        self.user_model = get_user_model()
+
+    def test_user_model_can_be_created_with_firebase_uid(self):
+        """firebase_uid だけで最小 User を作成できる。"""
+        user = self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+
+        self.assertEqual(user.firebase_uid, "firebase-user-1")
+        self.assertTrue(user.has_usable_password() is False)
+
+    def test_duplicate_firebase_uid_is_rejected(self):
+        """同じ firebase_uid の重複作成は拒否される。"""
+        self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+
+        with self.assertRaises(IntegrityError):
+            self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+
+    def test_user_serializer_only_exposes_firebase_identity_fields(self):
+        """UserSerializer は Firebase 識別に必要な項目だけを返す。"""
+        user = self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+        serialized = UserSerializer(user).data
+
+        self.assertEqual(set(serialized.keys()), {"id", "firebase_uid"})
+        self.assertNotIn("email", serialized)
+        self.assertNotIn("username", serialized)

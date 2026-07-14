@@ -44,9 +44,9 @@
 
 #### テスト項目
 
-- [ ] Firebase 関連 env が未設定のとき、バックエンド初期化処理が明示的な設定エラーを返す。
-- [ ] Firebase 関連 env が設定されているとき、設定値を参照して認証クラスや session API が起動できる。
-- [ ] session cookie 設定値が `settings.py` から参照できる。
+- [x] Firebase 関連 env が未設定のとき、バックエンド初期化処理が明示的な設定エラーを返す。
+- [x] Firebase 関連 env が設定されているとき、設定値を参照して認証クラスや session API が起動できる。
+- [x] session cookie 設定値が `settings.py` から参照できる。
 
 ### Unit 2: Django 最小 User モデルへの変更
 
@@ -57,9 +57,9 @@
 
 #### テスト項目
 
-- [ ] User モデルが `firebase_uid` を使って作成できる。
-- [ ] 同じ `firebase_uid` で User が重複作成されない。
-- [ ] User モデルが `email` `username` `profile` を前提にしなくても import と ORM 操作が成立する。
+- [x] User モデルが `firebase_uid` を使って作成できる。
+- [x] 同じ `firebase_uid` で User が重複作成されない。
+- [x] User モデルが `email` `username` `profile` を前提にしなくても import と ORM 操作が成立する。
 
 ### Unit 3: Firebase session cookie 認証基盤の実装
 

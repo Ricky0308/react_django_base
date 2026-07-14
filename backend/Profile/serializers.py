@@ -1,7 +1,1 @@
-from rest_framework import serializers
-from .models import Profile
-
-class ProfileSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Profile
-        fields = ['profile_text'] 
+# Profile serializers are intentionally empty during the Firebase auth migration.

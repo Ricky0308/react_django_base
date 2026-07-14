@@ -25,7 +25,7 @@ from drf_yasg import openapi
 from config.permissions import IsAccessingOwnAccount
 from django.contrib.auth import get_user_model
 
-from.serializers import AuthUserSerializer, UserSignUpSerializer, PasswordResetSerializer, PasswordResetConfirmSerializer, EmailChangeSerializer, UserUpdateSerializer, UserSerializer
+from.serializers import AuthUserSerializer, DeprecatedAuthActionSerializer, UserSerializer
 
 from django.utils.encoding import force_bytes, force_str
 from django.utils.html import strip_tags
@@ -53,12 +53,12 @@ User = get_user_model()
 
 
 class UserSignUpView(generics.CreateAPIView):
-    serializer_class = UserSignUpSerializer
+    serializer_class = DeprecatedAuthActionSerializer
     permission_classes = [AllowAny]
 
     @swagger_auto_schema(
         operation_description="Endpoint for user registration. Accepts user data and sends an activation email.",
-        request_body=UserSignUpSerializer,
+        request_body=DeprecatedAuthActionSerializer,
         responses={
             201: openapi.Response(
                 description="User successfully created. Activation email sent.",
@@ -80,7 +80,7 @@ class UserSignUpView(generics.CreateAPIView):
             "email": request.data.get('email', '[no email]')
         })
         
-        serializer = UserSignUpSerializer(data=request.data)
+        serializer = DeprecatedAuthActionSerializer(data=request.data)
         if not serializer.is_valid():
             logger_security.warning("Failed user registration", extra={
                 "ip": client_ip,
@@ -446,7 +446,7 @@ class TokenRefresh(APIView):
         return response
 
 class PasswordResetView(generics.GenericAPIView):
-    serializer_class = PasswordResetSerializer
+    serializer_class = DeprecatedAuthActionSerializer
     permission_classes = [AllowAny]
 
     @method_decorator(ratelimit(key='ip', rate='5/m', block=True))
@@ -474,7 +474,7 @@ class PasswordResetView(generics.GenericAPIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 class PasswordResetConfirmView(generics.GenericAPIView):
-    serializer_class = PasswordResetConfirmSerializer
+    serializer_class = DeprecatedAuthActionSerializer
     permission_classes = [AllowAny]
 
     @method_decorator(ratelimit(key='ip', rate='5/m', block=True))
@@ -585,7 +585,7 @@ class UserInfoView(APIView):
 
 class EmailChangeView(generics.GenericAPIView):
 
-    serializer_class = EmailChangeSerializer
+    serializer_class = DeprecatedAuthActionSerializer
 
     def post(self, request):
         client_ip = request.META.get('REMOTE_ADDR', 'unknown')
@@ -657,9 +657,9 @@ class EmailChangeConfirmView(generics.GenericAPIView):
 class UserUpdateView(APIView):
 
     @swagger_auto_schema(
-        request_body=UserUpdateSerializer,
+        request_body=DeprecatedAuthActionSerializer,
         responses={
-            200: UserUpdateSerializer,
+            200: DeprecatedAuthActionSerializer,
             400: 'Invalid input'
         }
     )
@@ -674,7 +674,7 @@ class UserUpdateView(APIView):
             "ip": client_ip
         })
         
-        serializer = UserUpdateSerializer(user, data=request.data, partial=True)
+        serializer = DeprecatedAuthActionSerializer(data=request.data)
         
         if serializer.is_valid():
             serializer.save()

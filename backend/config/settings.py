@@ -27,10 +27,10 @@ environ.Env.read_env(BASE_DIR / "config" / ".env")
 # See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY=env("SECRET_KEY")
+SECRET_KEY = env("SECRET_KEY", default="local-dev-secret-key")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
+DEBUG = env.bool("DEBUG", default=True)
 
 ALLOWED_HOSTS = []
 
@@ -174,11 +174,11 @@ LOGGING = {
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': env("DB_NAME"),
-        'USER': env("DB_USER"),
-        'PASSWORD': env("DB_PASS"),
-        'HOST': 'db',
-        'PORT': env("DB_PORT"),  # PostgreSQL default port
+        'NAME': env("DB_NAME", default="main_db"),
+        'USER': env("DB_USER", default="user"),
+        'PASSWORD': env("DB_PASS", default="yes"),
+        'HOST': env("DB_HOST", default="db"),
+        'PORT': env("DB_PORT", default="5432"),  # PostgreSQL default port
     }
 }
 
@@ -229,11 +229,6 @@ STATIC_URL = '/static/'
 # https://docs.djangoproject.com/en/3.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-AUTHENTICATION_BACKENDS = [
-    'authentication.backend.EmailAuthenticationBackend',
-    'django.contrib.auth.backends.ModelBackend',
-]
 
 # CSRF token
 CSRF_COOKIE_NAME = "csrftoken"
@@ -316,8 +311,8 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = env("EMAIL_HOST_USER")
-EMAIL_HOST_PASSWORD=env("EMAIL_HOST_PASSWORD")
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 
 # PASSWORD_RESET_TIMEOUT is used for 
 # - user activation token
