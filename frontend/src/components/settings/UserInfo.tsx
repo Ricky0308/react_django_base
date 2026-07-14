@@ -1,15 +1,14 @@
 import React from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Button } from '@/components/ui/button';
-import UsernameSection from './UsernameSection';
-import EmailSection from './EmailSection';
-import ProfileTextSection from './ProfileTextSection';
 import { authService } from '../../features/api/authService';
 import { loginSuccess, logout } from '../../features/auth/authSlice';
 import { RefreshCw } from 'lucide-react';
+import type { AppDispatch, RootState } from '../../store';
 
 const UserInfo: React.FC = () => {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
+  const user = useSelector((state: RootState) => state.auth.user);
 
   const handleReload = async () => {
     try {
@@ -33,9 +32,13 @@ const UserInfo: React.FC = () => {
           Reload
         </Button>
       </div>
-      <UsernameSection />
-      <EmailSection />
-      <ProfileTextSection />
+      <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-medium text-slate-700">Firebase UID</p>
+        <p className="break-all text-sm text-slate-900">{user?.firebase_uid || 'Not authenticated'}</p>
+        <p className="text-sm text-slate-500">
+          Email, username, and profile text are no longer stored in the application database.
+        </p>
+      </div>
     </div>
   );
 };

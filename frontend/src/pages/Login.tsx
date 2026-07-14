@@ -2,7 +2,7 @@
 
 import type React from "react"
 import { useState } from "react"
-import { useNavigate, Link } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { authService } from "../features/api/authService"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -65,10 +65,7 @@ const Login: React.FC = () => {
               </Alert>
             )}
             <p className="mt-4 text-center text-gray-700">
-              Don't have an account? <Link to="/signup" className="text-blue-600 hover:underline">Sign up</Link>
-            </p>
-            <p className="mt-2 text-center text-gray-700">
-              <Link to="/password-reset" className="text-blue-600 hover:underline">Forgot your password?</Link>
+              Sign in with the Firebase account configured for this workspace.
             </p>
           </CardFooter>
         </form>

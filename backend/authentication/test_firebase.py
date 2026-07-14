@@ -1,5 +1,6 @@
 from unittest.mock import patch, sentinel
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -328,3 +329,40 @@ class FirebaseSessionApiTests(TestCase):
         self.assertIn(self.session_cookie_name, response.cookies)
         self.assertEqual(response.cookies[self.session_cookie_name].value, "")
         self.assertEqual(str(response.cookies[self.session_cookie_name]["max-age"]), "0")
+
+
+class FirebaseCleanupTests(SimpleTestCase):
+    def test_legacy_auth_endpoints_return_404(self):
+        """廃止した旧認証 endpoint は 404 になる。"""
+        legacy_paths = [
+            "/auth/token/",
+            "/auth/token/refresh/",
+            "/auth/sign-up/",
+            "/auth/password-reset/",
+            "/auth/password-reset-confirm/",
+            "/auth/sign-out/",
+            "/auth/user-delete/",
+            "/auth/user-info/",
+            "/auth/reset-email/",
+            "/auth/reset-email-confirm/test/test/",
+            "/auth/user-activate/test/test/",
+            "/auth/user-info/update/",
+        ]
+
+        for path in legacy_paths:
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 404)
+
+    def test_backend_source_no_longer_depends_on_request_user_email_or_username(self):
+        """backend で request.user.email と request.user.username 依存が残っていない。"""
+        backend_root = Path(settings.BASE_DIR)
+        python_files = backend_root.rglob("*.py")
+
+        for path in python_files:
+            if "migrations" in path.parts or path.name.endswith("_test.py") or path.name.startswith("test_"):
+                continue
+
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("request.user.email", source, msg=str(path))
+            self.assertNotIn("request.user.username", source, msg=str(path))
