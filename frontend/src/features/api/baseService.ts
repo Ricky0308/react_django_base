@@ -25,8 +25,17 @@ export const baseService = {
       credentials: 'include',
     });
 
+    const sessionAuthUrls = new Set([
+      API_ENDPOINTS.auth.login,
+      API_ENDPOINTS.auth.logout,
+      API_ENDPOINTS.auth.userInfo,
+      API_ENDPOINTS.auth.sessionLogin,
+      API_ENDPOINTS.auth.sessionLogout,
+      API_ENDPOINTS.auth.sessionUser,
+    ]);
+
     // If 401 is returned due to access token expiration etc.
-    if (response.status === 401) {
+    if (response.status === 401 && !sessionAuthUrls.has(url)) {
       try {
         // Refresh token
         await authService.refresh();

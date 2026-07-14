@@ -1,9 +1,15 @@
 import path from "path"
-import { defineConfig } from 'vite'
+import { defineConfig, type UserConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
-export default defineConfig({
+const config: UserConfig & {
+  test: {
+    environment: string;
+    globals: boolean;
+    clearMocks: boolean;
+  };
+} = {
   plugins: [react()],
   server: {
     host: '0.0.0.0',
@@ -15,4 +21,11 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-});
+  test: {
+    environment: 'node',
+    globals: true,
+    clearMocks: true,
+  },
+};
+
+export default defineConfig(config);

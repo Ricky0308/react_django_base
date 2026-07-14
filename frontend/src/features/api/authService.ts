@@ -1,7 +1,9 @@
 import { API_ENDPOINTS } from '../../config/api';
 import { baseService } from './baseService';
-import { loginSuccess, logout } from '../../features/auth/authSlice';
+import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { loginSuccess, logout as logoutAction } from '../../features/auth/authSlice';
 import { store } from '../../store';
+import { firebaseApp } from '../../lib/firebase';
 
 interface LoginCredentials {
   email: string;
@@ -15,16 +17,27 @@ interface SignUpCredentials {
 
 export const authService = {
   login: async (credentials: LoginCredentials) => {
+    const auth = getAuth(firebaseApp);
+
     try {
+      const userCredential = await signInWithEmailAndPassword(
+        auth,
+        credentials.email,
+        credentials.password,
+      );
+      const idToken = await userCredential.user.getIdToken();
+
       await baseService.request(API_ENDPOINTS.auth.login, {
         method: 'POST',
-        body: JSON.stringify(credentials),
+        body: JSON.stringify({ id_token: idToken }),
       });
-      // store user info in redux
+
       const userInfo = await authService.getUserInfo();
       store.dispatch(loginSuccess(userInfo));
+      return userInfo;
     } catch (error) {
-      store.dispatch(logout());
+      await signOut(auth).catch(() => undefined);
+      store.dispatch(logoutAction());
       throw error;
     }
   },
@@ -46,10 +59,10 @@ export const authService = {
         const userInfo = await authService.getUserInfo();
         store.dispatch(loginSuccess(userInfo));
       } else {
-        store.dispatch(logout());
+        store.dispatch(logoutAction());
       }
     } catch (error) {
-      store.dispatch(logout());
+      store.dispatch(logoutAction());
     }
   },
 
@@ -68,12 +81,25 @@ export const authService = {
   },
 
   logout: async () => {
+    const auth = getAuth(firebaseApp);
+    let requestError: unknown = null;
+
     try {
       await baseService.request(API_ENDPOINTS.auth.logout, {
         method: 'POST',
       });
+    } catch (error) {
+      requestError = error;
     } finally {
-      store.dispatch(logout());
+      try {
+        await signOut(auth);
+      } finally {
+        store.dispatch(logoutAction());
+      }
+    }
+
+    if (requestError) {
+      throw requestError;
     }
   },
 
@@ -95,7 +121,7 @@ export const authService = {
       await baseService.request(API_ENDPOINTS.auth.userDelete, {
         method: 'DELETE',
       });
-      store.dispatch(logout());
+      store.dispatch(logoutAction());
     } catch (error) {
       console.log(error);
       throw new Error('Failed to delete user');

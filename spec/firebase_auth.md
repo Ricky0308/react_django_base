@@ -101,10 +101,10 @@
 
 #### テスト項目
 
-- [ ] login 処理が Firebase Auth の sign-in を呼んだ後に `session-login` API を呼ぶ。
-- [ ] login 失敗時に `session-login` API を呼ばない。
-- [ ] logout 処理が `session-logout` API と Firebase `signOut()` を両方呼ぶ。
-- [ ] session 系 API endpoint がフロントから参照できる。
+- [x] login 処理が Firebase Auth の sign-in を呼んだ後に `session-login` API を呼ぶ。
+- [x] login 失敗時に `session-login` API を呼ばない。
+- [x] logout 処理が `session-logout` API と Firebase `signOut()` を両方呼ぶ。
+- [x] session 系 API endpoint がフロントから参照できる。
 
 ### Unit 6: フロントエンドの認証状態管理切り替え
 
