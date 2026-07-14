@@ -70,10 +70,10 @@
 
 #### テスト項目
 
-- [ ] 有効な session cookie を送ると認証クラスが `request.user` を復元する。
-- [ ] 認証クラスが `firebase_uid` から User を `get_or_create` できる。
-- [ ] session cookie がない場合、認証クラスは未認証として扱う。
-- [ ] 無効または失効した session cookie の場合、認証エラーになる。
+- [x] 有効な session cookie を送ると認証クラスが `request.user` を復元する。
+- [x] 認証クラスが `firebase_uid` から User を `get_or_create` できる。
+- [x] session cookie がない場合、認証クラスは未認証として扱う。
+- [x] 無効または失効した session cookie の場合、認証エラーになる。
 
 ### Unit 4: session 系 API の追加
 

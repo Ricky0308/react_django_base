@@ -258,12 +258,7 @@ CORS_PREFLIGHT_MAX_AGE = 1800  # 30 minutes in seconds
 REST_FRAMEWORK = { 
     'DEFAULT_SCHEMA_CLASS': 'rest_framework.schemas.coreapi.AutoSchema' ,
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'authentication.authentication.CookieHandlerJWTAuthentication',
-        # 'rest_framework_simplejwt.authentication.JWTAuthentication',
-
-        # allows admin users to interact with API without simplejwt authentication 
-        # only for development purpose
-        # 'rest_framework.authentication.SessionAuthentication'
+        'authentication.authentication.FirebaseSessionAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         # 'rest_framework.permissions.AllowAny',

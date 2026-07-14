@@ -1,34 +1,36 @@
-from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework.response import Response
-from django.conf import settings
 from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import  force_str
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from django.contrib.auth import get_user_model
+from firebase_admin import auth as firebase_auth
+
+from config.firebase import initialize_firebase_admin, get_firebase_session_cookie_settings
 
 User = get_user_model()
 
-# CookieHandlerJWTAuthentication checks if tokens are valid 
-class CookieHandlerJWTAuthentication(JWTAuthentication):
+class FirebaseSessionAuthentication(BaseAuthentication):
     def authenticate(self, request):
-        
-        # allow requests to /swagger and /redoc
         if request.path.startswith('/swagger/') or request.path.startswith('/redoc/'):
-            return None  # Skip authentication
-        
-        # get access_token from Cookie header
-        access_token = request.COOKIES.get('access')
-        if not access_token:
-            Response({"message": 'no Token'})
-        else:
-            Response(access_token)
+            return None
 
-        if access_token:
-            request.META['HTTP_AUTHORIZATION'] = '{header_type} {access_token}'.format(
-                header_type=settings.SIMPLE_JWT['AUTH_HEADER_TYPES'][0], access_token=access_token)
+        session_cookie_name = get_firebase_session_cookie_settings()["name"]
+        session_cookie = request.COOKIES.get(session_cookie_name)
+        if not session_cookie:
+            return None
 
-        return super().authenticate(request)
+        initialize_firebase_admin()
+        try:
+            decoded_claims = firebase_auth.verify_session_cookie(session_cookie, check_revoked=True)
+        except Exception as exc:
+            raise AuthenticationFailed("Invalid Firebase session cookie.") from exc
+
+        firebase_uid = decoded_claims.get("uid")
+        if not firebase_uid:
+            raise AuthenticationFailed("Firebase session cookie is missing uid.")
+
+        user, _ = User.objects.get_or_create(firebase_uid=firebase_uid)
+        return (user, None)
     
 class UserActivationAuthentication(BaseAuthentication):
     def authenticate(self, request):

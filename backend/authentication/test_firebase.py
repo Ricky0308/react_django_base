@@ -1,10 +1,17 @@
 from unittest.mock import patch, sentinel
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.test import APIRequestFactory
+from rest_framework.views import APIView
+from rest_framework.exceptions import AuthenticationFailed
 
+from authentication.authentication import FirebaseSessionAuthentication
 from authentication.serializers import UserSerializer
 from config.firebase import (
     get_firebase_credentials_dict,
@@ -104,3 +111,90 @@ class FirebaseUserModelTests(TestCase):
         self.assertEqual(set(serialized.keys()), {"id", "firebase_uid"})
         self.assertNotIn("email", serialized)
         self.assertNotIn("username", serialized)
+
+
+class ProtectedFirebaseView(APIView):
+    authentication_classes = [FirebaseSessionAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"firebase_uid": request.user.firebase_uid})
+
+
+class FirebaseSessionAuthenticationTests(TestCase):
+    def setUp(self):
+        self.factory = APIRequestFactory()
+        self.authentication = FirebaseSessionAuthentication()
+        self.user_model = get_user_model()
+
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie")
+    def test_valid_session_cookie_restores_request_user(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """有効な session cookie で request.user を復元できる。"""
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        request = self.factory.get("/protected")
+        request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "valid-session-cookie"
+
+        response = ProtectedFirebaseView.as_view()(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"firebase_uid": "firebase-user-1"})
+        self.assertTrue(self.user_model.objects.filter(firebase_uid="firebase-user-1").exists())
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_session_cookie_mock.assert_called_once_with("valid-session-cookie", check_revoked=True)
+
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie")
+    def test_authentication_get_or_create_reuses_existing_user(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """同じ uid の既存 User があれば再利用する。"""
+        self.user_model.objects.create_user(firebase_uid="firebase-user-1")
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        request = self.factory.get("/protected")
+        request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "valid-session-cookie"
+
+        user, _ = self.authentication.authenticate(request)
+
+        self.assertEqual(user.firebase_uid, "firebase-user-1")
+        self.assertEqual(self.user_model.objects.filter(firebase_uid="firebase-user-1").count(), 1)
+        initialize_firebase_admin_mock.assert_called_once()
+
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie")
+    def test_missing_cookie_returns_none(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """session cookie がない場合は未認証として扱う。"""
+        request = self.factory.get("/protected")
+
+        result = self.authentication.authenticate(request)
+
+        self.assertIsNone(result)
+        initialize_firebase_admin_mock.assert_not_called()
+        verify_session_cookie_mock.assert_not_called()
+
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie", side_effect=Exception("invalid"))
+    def test_invalid_cookie_raises_authentication_failed(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """無効な session cookie の場合は認証エラーになる。"""
+        request = self.factory.get("/protected")
+        request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "invalid-session-cookie"
+
+        with self.assertRaises(AuthenticationFailed):
+            self.authentication.authenticate(request)
+
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_session_cookie_mock.assert_called_once_with("invalid-session-cookie", check_revoked=True)
