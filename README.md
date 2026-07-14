@@ -62,12 +62,17 @@ This project serves as a reusable base for developing applications with both fro
 ### Backend
 
 - **Confidential Variables**: Store sensitive data in `.env` files.
+- **Firebase Admin Variables**: Store `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` in `backend/config/.env`.
 - **Custom CSRF Protection**: Ensure consistency with custom implementation.
 - **Error Handling**: Use HTTP responses for predictable errors instead of exceptions.
+
+### Firebase Env Setup
+
+- **Frontend**: Store Firebase Web SDK values in `frontend/.env.local` using `VITE_FIREBASE_*` keys.
+- **Backend**: Store Firebase Admin SDK values and Firebase session cookie settings in `backend/config/.env`.
 
 
 ## Docker
 - **Docker Compose**: The project uses Docker Compose for container orchestration. See the `docker` directory for configuration details.
 - **Backend Libraries**: After installing new libraries in the backend, update `requirements.txt` to ensure consistency across environments.
 - **Frontend Container**: `npm install` must be executed within the frontend container to install dependencies.
-

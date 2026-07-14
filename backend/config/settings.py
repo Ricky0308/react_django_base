@@ -14,12 +14,13 @@ from pathlib import Path
 from datetime import timedelta
 import environ
 from pythonjsonlogger import jsonlogger
-# get environment variables
-env = environ.Env()
-environ.Env.read_env()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# get environment variables
+env = environ.Env()
+environ.Env.read_env(BASE_DIR / "config" / ".env")
 
 
 # Quick-start development settings - unsuitable for production
@@ -32,6 +33,15 @@ SECRET_KEY=env("SECRET_KEY")
 DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = []
+
+FIREBASE_PROJECT_ID = env("FIREBASE_PROJECT_ID", default=None)
+FIREBASE_CLIENT_EMAIL = env("FIREBASE_CLIENT_EMAIL", default=None)
+FIREBASE_PRIVATE_KEY = env("FIREBASE_PRIVATE_KEY", default=None)
+
+FIREBASE_SESSION_COOKIE_NAME = env("FIREBASE_SESSION_COOKIE_NAME", default="firebase_session")
+FIREBASE_SESSION_COOKIE_MAX_AGE = env.int("FIREBASE_SESSION_COOKIE_MAX_AGE", default=60 * 60 * 24 * 7)
+FIREBASE_SESSION_COOKIE_SECURE = env.bool("FIREBASE_SESSION_COOKIE_SECURE", default=not env.bool("DEBUG", default=False))
+FIREBASE_SESSION_COOKIE_SAMESITE = env("FIREBASE_SESSION_COOKIE_SAMESITE", default="Lax")
 
 
 # Application definition
