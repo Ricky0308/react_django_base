@@ -144,10 +144,10 @@
 
 #### テスト項目
 
-- [ ] `settings.py` から SimpleJWT 前提の認証設定が除去されている。
-- [ ] session API へのリクエストが `credentials: 'include'` を使って送信される。
-- [ ] cookie 名、有効期限、`SameSite` などの設定値が session cookie 発行時に反映される。
-- [ ] CORS 設定が credentials 付きリクエストを許可している。
+- [x] `settings.py` から SimpleJWT 前提の認証設定が除去されている。
+- [x] session API へのリクエストが `credentials: 'include'` を使って送信される。
+- [x] cookie 名、有効期限、`SameSite` などの設定値が session cookie 発行時に反映される。
+- [x] CORS 設定が credentials 付きリクエストを許可している。
 
 ### Unit 9: 手作業で行うテスト
 

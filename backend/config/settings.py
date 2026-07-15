@@ -11,7 +11,6 @@ https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 import os
 from pathlib import Path
-from datetime import timedelta
 import environ
 from pythonjsonlogger import jsonlogger
 
@@ -42,6 +41,10 @@ FIREBASE_SESSION_COOKIE_NAME = env("FIREBASE_SESSION_COOKIE_NAME", default="fire
 FIREBASE_SESSION_COOKIE_MAX_AGE = env.int("FIREBASE_SESSION_COOKIE_MAX_AGE", default=60 * 60 * 24 * 7)
 FIREBASE_SESSION_COOKIE_SECURE = env.bool("FIREBASE_SESSION_COOKIE_SECURE", default=not env.bool("DEBUG", default=False))
 FIREBASE_SESSION_COOKIE_SAMESITE = env("FIREBASE_SESSION_COOKIE_SAMESITE", default="Lax")
+DEFAULT_FRONTEND_ORIGINS = [
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+]
 
 
 # Application definition
@@ -56,7 +59,6 @@ INSTALLED_APPS = [
 
     'corsheaders',
     'rest_framework',
-    'rest_framework_simplejwt',
     'authentication',
     'csrf',
     
@@ -234,25 +236,15 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 CSRF_COOKIE_NAME = "csrftoken"
 CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN"
 CSRF_COOKIE_HTTPONLY = False
-CSRF_COOKIE_SECURE = True 
-CSRF_COOKIE_SAMESITE = 'None'
-CSRF_COOKIE_AGE = 60 * 5 # in seconds
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=FIREBASE_SESSION_COOKIE_SECURE)
+CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE", default=FIREBASE_SESSION_COOKIE_SAMESITE)
+CSRF_COOKIE_AGE = env.int("CSRF_COOKIE_AGE", default=60 * 5)
 
 # CORS
-# Allow the inclusion of cookies in cross-origin HTTP requests
-CORS_ALLOW_CREDENTIALS = True  # Enable this if you need to send cookies
-
-# List of URLs (origins) that are allowed to access
-CORS_ALLOWED_ORIGINS = [
-    "http://127.0.0.1:5173",  # For development
-    "http://localhost:5173",  # For development
-]
-
-# If you want to allow all origins (not recommended for production)
-# CORS_ALLOW_ALL_ORIGINS = True  # Use this only for testing
-
-# Allow preflight (pre-request) caching for 30 minutes
-CORS_PREFLIGHT_MAX_AGE = 1800  # 30 minutes in seconds
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=DEFAULT_FRONTEND_ORIGINS)
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=CORS_ALLOWED_ORIGINS)
+CORS_PREFLIGHT_MAX_AGE = env.int("CORS_PREFLIGHT_MAX_AGE", default=1800)
 
 # REST framework
 REST_FRAMEWORK = { 
@@ -284,20 +276,6 @@ CELERY_BEAT_SCHEDULE = {
     #     'task': 'config.tasks.test_periodic_task',
     #     'schedule': 300.0,  # Run every 5 minutes
     # },
-}
-
-# session token cookie property
-ACCESS_TOKEN_SECURE = True
-ACCESS_TOKEN_SAMESITE = "None"
-ACCESS_TOKEN_LIFETIME = 60 * 60 * 24 * 7 if DEBUG else 60 * 5 # in seconds
-REFRESH_TOKEN_LIFETIME = 60 * 60 * 24 * 14 # in seconds
-
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=ACCESS_TOKEN_LIFETIME),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=REFRESH_TOKEN_LIFETIME),
-    "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
-    "AUTH_HEADER_TYPES" : ["Bearer"]
 }
 
 

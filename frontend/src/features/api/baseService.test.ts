@@ -4,6 +4,7 @@ vi.mock('./csrfTokenManager', () => ({
   fetchCSRFToken: vi.fn(),
 }));
 
+import { API_ENDPOINTS } from '../../config/api';
 import { fetchCSRFToken } from './csrfTokenManager';
 import { baseService } from './baseService';
 
@@ -36,6 +37,26 @@ describe('baseService', () => {
           'Content-Type': 'application/json',
           'X-CSRFTOKEN': 'csrf-token',
         }),
+      }),
+    );
+  });
+
+  it('session API へのリクエストも credentials include で送信する。', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({ firebase_uid: 'firebase-user-1' }),
+    } as never);
+
+    await baseService.request(API_ENDPOINTS.auth.sessionUser, {
+      method: 'GET',
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      API_ENDPOINTS.auth.sessionUser,
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'include',
       }),
     );
   });

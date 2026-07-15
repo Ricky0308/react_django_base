@@ -87,6 +87,19 @@ class FirebaseConfigTests(SimpleTestCase):
             },
         )
 
+    def test_simplejwt_settings_are_removed(self):
+        """settings.py から SimpleJWT 前提の設定が除去されている。"""
+        self.assertNotIn("rest_framework_simplejwt", settings.INSTALLED_APPS)
+        self.assertFalse(hasattr(settings, "SIMPLE_JWT"))
+        self.assertFalse(hasattr(settings, "ACCESS_TOKEN_LIFETIME"))
+        self.assertFalse(hasattr(settings, "REFRESH_TOKEN_LIFETIME"))
+
+    def test_cors_settings_allow_credentials_for_frontend(self):
+        """CORS 設定が credentials 付きリクエストを許可している。"""
+        self.assertTrue(settings.CORS_ALLOW_CREDENTIALS)
+        self.assertIn("http://localhost:5173", settings.CORS_ALLOWED_ORIGINS)
+        self.assertIn("http://localhost:5173", settings.CSRF_TRUSTED_ORIGINS)
+
 
 class FirebaseUserModelTests(TestCase):
     def setUp(self):
@@ -241,6 +254,10 @@ class FirebaseSessionApiTests(TestCase):
         self.assertIn(self.session_cookie_name, response.cookies)
         self.assertEqual(response.cookies[self.session_cookie_name].value, "firebase-session-cookie")
         self.assertTrue(response.cookies[self.session_cookie_name]["httponly"])
+        self.assertEqual(
+            response.cookies[self.session_cookie_name]["samesite"],
+            settings.FIREBASE_SESSION_COOKIE_SAMESITE,
+        )
         self.assertEqual(
             int(response.cookies[self.session_cookie_name]["max-age"]),
             settings.FIREBASE_SESSION_COOKIE_MAX_AGE,
