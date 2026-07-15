@@ -33,6 +33,8 @@ const UserInfo: React.FC = () => {
         </Button>
       </div>
       <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-medium text-slate-700">Email</p>
+        <p className="break-all text-sm text-slate-900">{user?.email || 'Unavailable'}</p>
         <p className="text-sm font-medium text-slate-700">Account ID</p>
         <p className="break-all text-sm text-slate-900">{user?.firebase_uid || 'Not authenticated'}</p>
         <p className="text-sm text-slate-500">

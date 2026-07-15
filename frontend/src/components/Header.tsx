@@ -17,7 +17,7 @@ import { RootState } from '../store'; // Adjust the import path as necessary
 
 export function Header() {
   const user = useSelector((state: RootState) => state.auth.user);
-  const accountLabel = user?.firebase_uid ?? '';
+  const accountLabel = user?.email || user?.firebase_uid || '';
   const accountInitial = accountLabel.charAt(0).toUpperCase();
 
   return (

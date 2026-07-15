@@ -272,7 +272,11 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """有効な ID token で session cookie を発行できる。"""
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
+        verify_id_token_mock.return_value = {
+            "uid": "firebase-user-1",
+            "email_verified": True,
+            "email": "user@example.com",
+        }
         create_session_cookie_mock.return_value = "firebase-session-cookie"
 
         response = self.client.post(
@@ -282,7 +286,14 @@ class FirebaseSessionApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"firebase_uid": "firebase-user-1"})
+        self.assertEqual(
+            response.json(),
+            {
+                "id": str(self.user_model.objects.get(firebase_uid="firebase-user-1").id),
+                "firebase_uid": "firebase-user-1",
+                "email": "user@example.com",
+            },
+        )
         self.assertTrue(self.user_model.objects.filter(firebase_uid="firebase-user-1").exists())
         self.assertIn(self.session_cookie_name, response.cookies)
         self.assertEqual(response.cookies[self.session_cookie_name].value, "firebase-session-cookie")
@@ -364,7 +375,11 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """session cookie 発行に失敗した場合は 500 を返す。"""
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
+        verify_id_token_mock.return_value = {
+            "uid": "firebase-user-1",
+            "email_verified": True,
+            "email": "user@example.com",
+        }
 
         response = self.client.post(
             self.session_login_url,
@@ -410,13 +425,24 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """認証済みの session-user は firebase_uid を返す。"""
-        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
+        verify_session_cookie_mock.return_value = {
+            "uid": "firebase-user-1",
+            "email_verified": True,
+            "email": "user@example.com",
+        }
         self.client.cookies[self.session_cookie_name] = "valid-session-cookie"
 
         response = self.client.get(self.session_user_url)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"firebase_uid": "firebase-user-1"})
+        self.assertEqual(
+            response.json(),
+            {
+                "id": str(self.user_model.objects.get(firebase_uid="firebase-user-1").id),
+                "firebase_uid": "firebase-user-1",
+                "email": "user@example.com",
+            },
+        )
         initialize_firebase_admin_mock.assert_called_once()
         verify_session_cookie_mock.assert_called_once_with("valid-session-cookie", check_revoked=True)
 

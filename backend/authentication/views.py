@@ -63,8 +63,6 @@ class FirebaseSessionLoginView(APIView):
                 {"detail": "Invalid Firebase ID token."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
-            
-        print(f"Email verified: {decoded_claims.get('email_verified', False)}")
 
         if not decoded_claims.get("email_verified", False):
             return Response(
@@ -98,7 +96,11 @@ class FirebaseSessionLoginView(APIView):
 
         user, _ = User.objects.get_or_create(firebase_uid=firebase_uid)
         response = Response(
-            {"firebase_uid": user.firebase_uid},
+            {
+                "id": str(user.id),
+                "firebase_uid": user.firebase_uid,
+                "email": decoded_claims.get("email"),
+            },
             status=status.HTTP_200_OK,
         )
         
@@ -133,7 +135,11 @@ class FirebaseSessionUserView(APIView):
 
     def get(self, request):
         return Response(
-            {"firebase_uid": request.user.firebase_uid},
+            {
+                "id": str(request.user.id),
+                "firebase_uid": request.user.firebase_uid,
+                "email": request.auth.get("email") if isinstance(request.auth, dict) else None,
+            },
             status=status.HTTP_200_OK,
         )
 
