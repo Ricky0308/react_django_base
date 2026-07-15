@@ -124,16 +124,16 @@
 
 - `backend/authentication/views.py` から signup、password reset、email change、JWT login/refresh などの旧認証 API を削除する。
 - `backend/authentication/urls.py` から廃止した endpoint を外す。
-- `frontend/src/pages/Signup.tsx` `frontend/src/pages/PasswordReset.tsx` `frontend/src/pages/PasswordResetConfirm.tsx` `frontend/src/pages/EmailResetConfirm.tsx` の扱いを整理し、不要な画面は削除する。
+- `frontend/src/pages/PasswordReset.tsx` `frontend/src/pages/PasswordResetConfirm.tsx` `frontend/src/pages/EmailResetConfirm.tsx` の扱いを整理し、不要な画面は削除する。
 - `frontend/src/components/settings/UserInfo.tsx` `EmailSection.tsx` `UsernameSection.tsx` `ProfileTextSection.tsx` を削除または簡素化する。
 - `frontend/src/App.tsx` の route 定義から不要な認証・プロフィール画面を外す。
 
 #### テスト項目
 
-- [ ] 廃止した backend endpoint へアクセスすると 404 になる。
-- [ ] backend コード内で `request.user.email` `request.user.username` 依存が残っていない。
-- [ ] 不要画面の route が `App.tsx` から外れている。
-- [ ] 設定画面やプロフィール画面が削除済み state でも描画エラーを起こさない。
+- [x] 廃止した backend endpoint へアクセスすると 404 になる。
+- [x] backend コード内で `request.user.email` `request.user.username` 依存が残っていない。
+- [x] signup は残しつつ、不要画面の route が `App.tsx` から外れている。
+- [x] 設定画面やプロフィール画面が削除済み state でも描画エラーを起こさない。
 
 ### Unit 8: 設定・CORS・cookie セキュリティの調整
 
@@ -152,11 +152,68 @@
 ### Unit 9: 手作業で行うテスト
 
 - [ ] Firebase の実ユーザーでログインできる。
+- [ ] 公開 signup で Firebase アカウントを新規作成できる。
 - [ ] ログイン失敗時にフロントで適切なエラー表示が出る。
+- [ ] signup 失敗時に `email-already-in-use` `weak-password` `rate limit` が適切に表示される。
 - [ ] ログイン後にブラウザの再読み込みをしても認証状態が維持される。
 - [ ] 新しいタブを開いてもログイン済みとして扱われる。
 - [ ] ブラウザ DevTools 上で session cookie が `HttpOnly` `Secure` `SameSite` の想定どおりに保存されている。
 - [ ] ブラウザ DevTools 上で `localStorage` に user 情報が保存されていない。
 - [ ] ログアウト後に protected API へアクセスすると未認証になる。
 - [ ] Docker を使った開発環境で cookie と CORS が実際に期待どおり動作する。
-- [ ] 不要になった signup、password reset、profile 関連画面へ遷移できない。
+- [ ] 不要になった password reset、profile 関連の廃止画面へ遷移できない。
+
+## 追加仕様: Firebase Auth ベースのサインアップ
+
+### 目的
+
+- 一般ユーザーが Firebase Console を使わずに、このサービスの UI からアカウントを作成できるようにする。
+- ユーザー作成の正本は引き続き Firebase Authentication に置き、Django 側では最小 `User(firebase_uid)` だけを管理する。
+- 既存の `session-login` API を再利用し、サインアップ直後にそのままログイン済み状態へ遷移できるようにする。
+
+### サインアップフロー
+
+- フロントエンドの `Signup` 画面で `email` `password` を入力する。
+- フロントエンドが Firebase Web SDK の `createUserWithEmailAndPassword()` を呼び、Firebase Auth にアカウントを作成する。
+- Firebase の作成成功後、必要に応じて `sendEmailVerification()` を呼び、確認メールを送る。
+- フロントエンドが Firebase の `id_token` を取得し、既存の `session-login` API に送る。
+- Django は `session-login` で token を検証し、`firebase_uid` を持つ最小 `User` を `get_or_create` して session cookie を返す。
+- フロントエンドは Redux state を更新し、トップ画面または onboarding 画面へ遷移する。
+
+### 実装内容
+
+- `frontend/src/pages/Signup.tsx` を Firebase Auth ベースで復活させる。
+- `frontend/src/features/api/authService.ts` に Firebase サインアップ用メソッドを追加する。
+- サインアップメソッドは `createUserWithEmailAndPassword()` の成功後に `session-login` を呼ぶ。
+- Firebase のメール確認を使う場合は `sendEmailVerification()` を呼び、画面上で案内メッセージを出す。
+- `frontend/src/App.tsx` に `signup` route を戻す。
+- `frontend/src/config/api.ts` は新しい Django signup API を追加せず、既存の `session-login` を再利用する。
+- Django backend には専用の signup endpoint を追加しない。
+- Django backend では引き続き `session-login` のみが Firebase 側の user 作成後の受け口になる。
+- `session-login` はサインアップ直後の初回ログインでも既存ログインと同じ挙動をする。
+- エラー表示は Firebase SDK のエラーコードをもとに、`email-already-in-use` `invalid-email` `weak-password` などをユーザー向けメッセージへ変換する。
+
+### 仕様上の前提
+
+- アカウント作成は Firebase Authentication の Email/Password provider を有効にしていることを前提とする。
+- signup は一般公開し、ログイン前のユーザーでも `/signup` から利用できる。
+- Django DB に `email` `username` `profile_text` は保存しない。
+- Django 側でアカウント作成処理やパスワード保存処理は持たない。
+- サインアップ完了時点で Firebase 側に user が存在していれば、Django 側の最小 `User` は `session-login` 時に自動生成される。
+
+### 検討事項
+
+- メール確認前のユーザーにも session cookie を発行してよいか。
+- メール確認前のユーザーに対して、どの画面や操作を制限するか。
+- abuse 対策として Firebase 側の保護に加えて、Django の `session-login` に rate limit を入れる。
+- 必要に応じて将来的に reCAPTCHA や Firebase App Check を追加する。
+
+### テスト項目
+
+- [x] signup 処理が Firebase Auth の `createUserWithEmailAndPassword()` を呼ぶ。
+- [x] signup 成功後に `session-login` API を呼ぶ。
+- [ ] signup 成功時に `session-user` で `firebase_uid` を取得できる。
+- [x] `email-already-in-use` のとき、ユーザー向けエラー表示が出る。
+- [x] `weak-password` のとき、ユーザー向けエラー表示が出る。
+- [x] `session-login` に rate limit が設定され、短時間の連続試行を 429 で抑止できる。
+- [ ] signup 後にブラウザ再読み込みをしても認証状態が維持される。

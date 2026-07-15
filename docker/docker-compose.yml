@@ -4,7 +4,7 @@ services:
   db:
     image: postgres:16
     volumes:
-      - db_volume:/var/lib/postgresql/data
+      - postgres_db_volume:/var/lib/postgresql/data
     environment:
       POSTGRES_DB: main_db
       POSTGRES_USER: user
@@ -75,6 +75,6 @@ services:
       - db
 
 volumes:
-  db_volume:
+  postgres_db_volume:
   frontend_node_modules:
   redis_data:

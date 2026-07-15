@@ -9,6 +9,7 @@ from firebase_admin import auth as firebase_auth
 from rest_framework import status, viewsets
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from config.firebase import (
@@ -28,6 +29,8 @@ logger_security = logging.getLogger("security")
 class FirebaseSessionLoginView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "firebase_session_login"
 
     @swagger_auto_schema(
         operation_description="Firebase ID token を検証して session cookie を発行する。",
@@ -43,26 +46,35 @@ class FirebaseSessionLoginView(APIView):
             ),
             400: "Missing id token.",
             401: "Invalid Firebase ID token.",
+            429: "Too many requests.",
         },
     )
     def post(self, request):
         serializer = FirebaseSessionLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # session cookieを発行
-        initialize_firebase_admin()
         id_token = serializer.validated_data["id_token"]
         try:
+            initialize_firebase_admin()
             decoded_claims = firebase_auth.verify_id_token(id_token)
-            session_cookie_settings = get_firebase_session_cookie_settings()
+        except Exception as exc:
+            logger_security.warning("Failed to verify Firebase ID token: %s", exc)
+            return Response(
+                {"detail": "Invalid Firebase ID token."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        session_cookie_settings = get_firebase_session_cookie_settings()
+        try:
             session_cookie = firebase_auth.create_session_cookie(
                 id_token,
                 expires_in=timedelta(seconds=session_cookie_settings["max_age"]),
             )
-        except Exception:
+        except Exception as exc:
+            logger_security.exception("Failed to create Firebase session cookie: %s", exc)
             return Response(
-                {"detail": "Invalid Firebase ID token."},
-                status=status.HTTP_401_UNAUTHORIZED,
+                {"detail": "Failed to create Firebase session."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
         # firebaseのuidからユーザーを取得

@@ -2,8 +2,9 @@
 
 import type React from "react"
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { authService } from "../features/api/authService"
+import { getFirebaseAuthErrorMessage } from "../features/api/firebaseAuthErrors"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,7 +23,7 @@ const Login: React.FC = () => {
       await authService.login({ email, password })
       navigate("/")
     } catch (error) {
-      setError("Invalid email or password")
+      setError(getFirebaseAuthErrorMessage(error, "login"))
     }
   }
 
@@ -65,7 +66,14 @@ const Login: React.FC = () => {
               </Alert>
             )}
             <p className="mt-4 text-center text-gray-700">
-              Sign in with the Firebase account configured for this workspace.
+              Sign in with your account to continue.
+            </p>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              Need an account?{" "}
+              <Link className="text-blue-700 hover:underline" to="/signup">
+                Create one here
+              </Link>
+              .
             </p>
           </CardFooter>
         </form>

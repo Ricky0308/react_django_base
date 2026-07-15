@@ -18,10 +18,10 @@ describe('firebase cleanup', () => {
     store.dispatch(logout());
   });
 
-  it('不要画面の route が App.tsx から外れている。', () => {
+  it('signup は残しつつ、不要画面の route は App.tsx から外れている。', () => {
     const appSource = fs.readFileSync(path.resolve(currentDir, '../App.tsx'), 'utf-8');
 
-    expect(appSource).not.toContain('path="signup"');
+    expect(appSource).toContain('path="signup"');
     expect(appSource).not.toContain('path="password-reset"');
     expect(appSource).not.toContain('path="password-reset-confirm/:uid/:token"');
     expect(appSource).not.toContain('path="reset-email-confirm/:uidb64/:token"');

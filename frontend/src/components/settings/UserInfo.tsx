@@ -33,10 +33,10 @@ const UserInfo: React.FC = () => {
         </Button>
       </div>
       <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <p className="text-sm font-medium text-slate-700">Firebase UID</p>
+        <p className="text-sm font-medium text-slate-700">Account ID</p>
         <p className="break-all text-sm text-slate-900">{user?.firebase_uid || 'Not authenticated'}</p>
         <p className="text-sm text-slate-500">
-          Email, username, and profile text are no longer stored in the application database.
+          Your account details are managed securely and are no longer stored in the application database.
         </p>
       </div>
     </div>

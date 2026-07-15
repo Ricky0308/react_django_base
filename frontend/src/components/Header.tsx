@@ -17,8 +17,8 @@ import { RootState } from '../store'; // Adjust the import path as necessary
 
 export function Header() {
   const user = useSelector((state: RootState) => state.auth.user);
-  const firebaseUidLabel = user?.firebase_uid ?? '';
-  const firebaseUidInitial = firebaseUidLabel.charAt(0).toUpperCase();
+  const accountLabel = user?.firebase_uid ?? '';
+  const accountInitial = accountLabel.charAt(0).toUpperCase();
 
   return (
     <header className="sticky top-0 w-full border-b bg-white z-10">
@@ -68,20 +68,20 @@ export function Header() {
                   <Bell className="h-5 w-5" />
                   <span className="sr-only">Notifications</span>
                 </Button>
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="relative h-8 w-8 rounded-full focus:outline-none">
                       <Avatar className="h-8 w-8">
                         <AvatarImage src="/placeholder-avatar.jpg" alt="@account" />
-                        <AvatarFallback>{firebaseUidInitial}</AvatarFallback>
+                        <AvatarFallback>{accountInitial}</AvatarFallback>
                       </Avatar>
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56" align="end" forceMount>
+                  <DropdownMenuContent className="w-56" align="end">
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">{firebaseUidLabel}</p>
-                        <p className="text-xs leading-none text-muted-foreground">Authenticated with Firebase</p>
+                        <p className="text-sm font-medium leading-none">{accountLabel}</p>
+                        <p className="text-xs leading-none text-muted-foreground">Signed in</p>
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />

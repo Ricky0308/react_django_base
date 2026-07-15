@@ -36,11 +36,13 @@ ALLOWED_HOSTS = []
 FIREBASE_PROJECT_ID = env("FIREBASE_PROJECT_ID", default=None)
 FIREBASE_CLIENT_EMAIL = env("FIREBASE_CLIENT_EMAIL", default=None)
 FIREBASE_PRIVATE_KEY = env("FIREBASE_PRIVATE_KEY", default=None)
+FIREBASE_TOKEN_URI = env("FIREBASE_TOKEN_URI", default="https://oauth2.googleapis.com/token")
 
 FIREBASE_SESSION_COOKIE_NAME = env("FIREBASE_SESSION_COOKIE_NAME", default="firebase_session")
 FIREBASE_SESSION_COOKIE_MAX_AGE = env.int("FIREBASE_SESSION_COOKIE_MAX_AGE", default=60 * 60 * 24 * 7)
 FIREBASE_SESSION_COOKIE_SECURE = env.bool("FIREBASE_SESSION_COOKIE_SECURE", default=not env.bool("DEBUG", default=False))
 FIREBASE_SESSION_COOKIE_SAMESITE = env("FIREBASE_SESSION_COOKIE_SAMESITE", default="Lax")
+FIREBASE_SESSION_LOGIN_THROTTLE_RATE = env("FIREBASE_SESSION_LOGIN_THROTTLE_RATE", default="10/minute")
 DEFAULT_FRONTEND_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
@@ -256,6 +258,9 @@ REST_FRAMEWORK = {
         # 'rest_framework.permissions.AllowAny',
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'firebase_session_login': FIREBASE_SESSION_LOGIN_THROTTLE_RATE,
+    },
 }
 
 # Celery 

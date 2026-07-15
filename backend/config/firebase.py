@@ -27,6 +27,7 @@ def get_firebase_credentials_dict():
         "project_id": settings.FIREBASE_PROJECT_ID,
         "client_email": settings.FIREBASE_CLIENT_EMAIL,
         "private_key": settings.FIREBASE_PRIVATE_KEY.replace("\\n", "\n"),
+        "token_uri": settings.FIREBASE_TOKEN_URI,
     }
 
 

@@ -5,11 +5,13 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.test import APIRequestFactory
 from rest_framework.views import APIView
 from rest_framework.exceptions import AuthenticationFailed
@@ -43,6 +45,7 @@ class FirebaseConfigTests(SimpleTestCase):
         FIREBASE_PROJECT_ID="demo-project",
         FIREBASE_CLIENT_EMAIL="firebase-adminsdk@example.com",
         FIREBASE_PRIVATE_KEY="line-1\\nline-2",
+        FIREBASE_TOKEN_URI="https://oauth2.googleapis.com/token",
     )
     @patch("config.firebase.credentials.Certificate", return_value=sentinel.firebase_credentials)
     @patch("config.firebase.firebase_admin.initialize_app", return_value=sentinel.firebase_app)
@@ -62,6 +65,7 @@ class FirebaseConfigTests(SimpleTestCase):
                 "project_id": "demo-project",
                 "client_email": "firebase-adminsdk@example.com",
                 "private_key": "line-1\nline-2",
+                "token_uri": "https://oauth2.googleapis.com/token",
             }
         )
         initialize_app_mock.assert_called_once_with(
@@ -99,6 +103,13 @@ class FirebaseConfigTests(SimpleTestCase):
         self.assertTrue(settings.CORS_ALLOW_CREDENTIALS)
         self.assertIn("http://localhost:5173", settings.CORS_ALLOWED_ORIGINS)
         self.assertIn("http://localhost:5173", settings.CSRF_TRUSTED_ORIGINS)
+
+    def test_session_login_throttle_rate_is_configured(self):
+        """session-login 用の rate limit 設定が settings から参照できる。"""
+        self.assertEqual(
+            settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["firebase_session_login"],
+            settings.FIREBASE_SESSION_LOGIN_THROTTLE_RATE,
+        )
 
 
 class FirebaseUserModelTests(TestCase):
@@ -224,6 +235,7 @@ class FirebaseSessionApiTests(TestCase):
         self.session_logout_url = reverse("session-logout")
         self.session_user_url = reverse("session-user")
         self.csrf_token = "test-csrf-token"
+        cache.clear()
 
     def _csrf_headers(self):
         self.client.cookies[settings.CSRF_COOKIE_NAME] = self.csrf_token
@@ -289,6 +301,30 @@ class FirebaseSessionApiTests(TestCase):
         verify_id_token_mock.assert_called_once_with("invalid-id-token")
 
     @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.create_session_cookie", side_effect=Exception("session-cookie-failed"))
+    @patch("authentication.views.firebase_auth.verify_id_token")
+    def test_session_login_returns_500_when_session_cookie_creation_fails(
+        self,
+        verify_id_token_mock,
+        create_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """session cookie 発行に失敗した場合は 500 を返す。"""
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+
+        response = self.client.post(
+            self.session_login_url,
+            {"id_token": "valid-id-token"},
+            **self._csrf_headers(),
+        )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json()["detail"], "Failed to create Firebase session.")
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_id_token_mock.assert_called_once_with("valid-id-token")
+        create_session_cookie_mock.assert_called_once()
+
+    @patch("authentication.views.initialize_firebase_admin")
     @patch("authentication.views.firebase_auth.create_session_cookie")
     @patch("authentication.views.firebase_auth.verify_id_token")
     def test_session_login_reuses_existing_user(
@@ -346,6 +382,43 @@ class FirebaseSessionApiTests(TestCase):
         self.assertIn(self.session_cookie_name, response.cookies)
         self.assertEqual(response.cookies[self.session_cookie_name].value, "")
         self.assertEqual(str(response.cookies[self.session_cookie_name]["max-age"]), "0")
+
+    @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.create_session_cookie")
+    @patch("authentication.views.firebase_auth.verify_id_token")
+    def test_session_login_is_rate_limited(
+        self,
+        verify_id_token_mock,
+        create_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """session-login は短時間の連続試行を rate limit で抑止する。"""
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        create_session_cookie_mock.return_value = "firebase-session-cookie"
+
+        with patch.dict(
+            ScopedRateThrottle.THROTTLE_RATES,
+            {"firebase_session_login": "2/minute"},
+            clear=False,
+        ):
+            for _ in range(2):
+                response = self.client.post(
+                    self.session_login_url,
+                    {"id_token": "valid-id-token"},
+                    **self._csrf_headers(),
+                )
+                self.assertEqual(response.status_code, 200)
+
+            response = self.client.post(
+                self.session_login_url,
+                {"id_token": "valid-id-token"},
+                **self._csrf_headers(),
+            )
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(verify_id_token_mock.call_count, 2)
+        self.assertEqual(create_session_cookie_mock.call_count, 2)
+        self.assertEqual(initialize_firebase_admin_mock.call_count, 2)
 
 
 class FirebaseCleanupTests(SimpleTestCase):

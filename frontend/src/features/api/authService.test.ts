@@ -17,12 +17,20 @@ vi.mock('./baseService', () => ({
 }));
 
 vi.mock('firebase/auth', () => ({
+  createUserWithEmailAndPassword: vi.fn(),
   getAuth: vi.fn(),
+  sendEmailVerification: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signOut: vi.fn(),
 }));
 
-import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
 import { API_ENDPOINTS } from '../../config/api';
 import { store } from '../../store';
 import { authService } from './authService';
@@ -34,11 +42,14 @@ describe('authService', () => {
 
   beforeEach(() => {
     vi.mocked(getAuth).mockReturnValue(authInstance as never);
+    vi.mocked(createUserWithEmailAndPassword).mockReset();
+    vi.mocked(sendEmailVerification).mockReset();
     vi.mocked(signInWithEmailAndPassword).mockReset();
     vi.mocked(signOut).mockReset();
     vi.mocked(baseService.request).mockReset();
     vi.mocked(store.dispatch).mockReset();
     vi.mocked(signOut).mockResolvedValue(undefined);
+    vi.mocked(sendEmailVerification).mockResolvedValue(undefined);
     getIdToken.mockReset();
   });
 
@@ -93,6 +104,69 @@ describe('authService', () => {
         password: 'wrong-password',
       }),
     ).rejects.toThrow('invalid-login');
+
+    expect(baseService.request).not.toHaveBeenCalled();
+    expect(signOut).toHaveBeenCalledWith(authInstance);
+    expect(store.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'auth/logout',
+      }),
+    );
+  });
+
+  it('Firebase signup の後に session-login API を呼ぶ。', async () => {
+    const firebaseUser = { getIdToken };
+    getIdToken.mockResolvedValue('firebase-id-token');
+    vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({
+      user: firebaseUser,
+    } as never);
+    vi.mocked(baseService.request)
+      .mockResolvedValueOnce({ firebase_uid: 'firebase-user-1' })
+      .mockResolvedValueOnce({ firebase_uid: 'firebase-user-1' });
+
+    await authService.signup({
+      email: 'new-user@example.com',
+      password: 'password123',
+    });
+
+    expect(createUserWithEmailAndPassword).toHaveBeenCalledWith(
+      authInstance,
+      'new-user@example.com',
+      'password123',
+    );
+    expect(sendEmailVerification).toHaveBeenCalledWith(firebaseUser);
+    expect(baseService.request).toHaveBeenNthCalledWith(
+      1,
+      API_ENDPOINTS.auth.login,
+      {
+        method: 'POST',
+        body: JSON.stringify({ id_token: 'firebase-id-token' }),
+      },
+    );
+    expect(baseService.request).toHaveBeenNthCalledWith(
+      2,
+      API_ENDPOINTS.auth.userInfo,
+      {
+        method: 'GET',
+      },
+    );
+    expect(store.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'auth/loginSuccess',
+        payload: { firebase_uid: 'firebase-user-1' },
+      }),
+    );
+  });
+
+  it('Firebase signup が失敗したときは session-login API を呼ばない。', async () => {
+    vi.mocked(createUserWithEmailAndPassword).mockRejectedValue(new Error('signup-failed'));
+
+    await expect(
+      authService.signup({
+        email: 'new-user@example.com',
+        password: 'short',
+      }),
+    ).rejects.toThrow('signup-failed');
 
     expect(baseService.request).not.toHaveBeenCalled();
     expect(signOut).toHaveBeenCalledWith(authInstance);

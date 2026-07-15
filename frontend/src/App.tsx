@@ -4,6 +4,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import Layout from './Layout';
 import Login from './pages/Login';
+import Signup from './pages/Signup';
 import Logout from './pages/Logout';
 import UserList from './pages/UserList';
 import SamplePage from './pages/SamplePage';
@@ -25,6 +26,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route path="login" element={<Login />} />
+          <Route path="signup" element={<Signup />} />
           <Route path="logout" element={<Logout />} />
           <Route path="user-list" element={<UserList />} />
           <Route path="sample" element={<SamplePage />} />
