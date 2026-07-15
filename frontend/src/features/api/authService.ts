@@ -1,11 +1,15 @@
 import { API_ENDPOINTS } from '../../config/api';
 import { baseService } from './baseService';
 import {
+  EmailAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  reauthenticateWithCredential,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
+  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import { loginSuccess, logout as logoutAction } from '../../features/auth/authSlice';
 import { store } from '../../store';
@@ -20,6 +24,11 @@ interface LoginCredentials {
 interface SignupCredentials {
   email: string;
   password: string;
+}
+
+interface EmailChangeRequest {
+  newEmail: string;
+  currentPassword: string;
 }
 
 const requestSessionLogin = async (idToken: string) => {
@@ -106,5 +115,27 @@ export const authService = {
 
   getUserInfo: async (): Promise<AuthUser> => {
     return requestUserInfo();
+  },
+
+  sendPasswordReset: async (email: string) => {
+    const auth = getAuth(firebaseApp);
+    await sendPasswordResetEmail(auth, email);
+  },
+
+  requestEmailChange: async ({ newEmail, currentPassword }: EmailChangeRequest) => {
+    const auth = getAuth(firebaseApp);
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      throw new Error('AUTH_CURRENT_USER_REQUIRED');
+    }
+
+    if (!currentUser.email) {
+      throw new Error('AUTH_CURRENT_USER_EMAIL_REQUIRED');
+    }
+
+    const credential = EmailAuthProvider.credential(currentUser.email, currentPassword);
+    await reauthenticateWithCredential(currentUser, credential);
+    await verifyBeforeUpdateEmail(currentUser, newEmail);
   },
 };

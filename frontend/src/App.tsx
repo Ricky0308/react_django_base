@@ -1,10 +1,11 @@
 import "./index.css";
 import { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Routes, Route } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import Layout from './Layout';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import ForgotPassword from './pages/ForgotPassword';
 import Logout from './pages/Logout';
 import UserList from './pages/UserList';
 import SamplePage from './pages/SamplePage';
@@ -25,8 +26,10 @@ function App() {
     <Router>
       <Routes>
         <Route path="/" element={<Layout />}>
+          <Route index element={<Navigate replace to="/login" />} />
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Signup />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
           <Route path="logout" element={<Logout />} />
           <Route path="user-list" element={<UserList />} />
           <Route path="sample" element={<SamplePage />} />

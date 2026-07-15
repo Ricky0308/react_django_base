@@ -21,7 +21,7 @@ const Login: React.FC = () => {
     e.preventDefault()
     try {
       await authService.login({ email, password })
-      navigate("/")
+      navigate("/settings")
     } catch (error) {
       setError(getFirebaseAuthErrorMessage(error, "login"))
     }
@@ -39,13 +39,21 @@ const Login: React.FC = () => {
             <div className="grid w-full items-center gap-4">
               <div className="flex flex-col space-y-1.5">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
               </div>
               <div className="flex flex-col space-y-1.5">
                 <Label htmlFor="password">Password</Label>
                 <Input
                   id="password"
                   type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -72,6 +80,13 @@ const Login: React.FC = () => {
               Need an account?{" "}
               <Link className="text-blue-700 hover:underline" to="/signup">
                 Create one here
+              </Link>
+              .
+            </p>
+            <p className="mt-2 text-center text-sm text-gray-600">
+              Forgot your password?{" "}
+              <Link className="text-blue-700 hover:underline" to="/forgot-password">
+                Reset it here
               </Link>
               .
             </p>

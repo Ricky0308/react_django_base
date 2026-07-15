@@ -24,4 +24,13 @@ describe('firebaseAuthErrors', () => {
       getFirebaseAuthErrorMessage(new Error('API error: 429'), 'login'),
     ).toBe('Too many attempts. Please wait a moment and try again.');
   });
+
+  it('email change 用の再ログインエラーをユーザー向け文言へ変換する。', () => {
+    expect(
+      getFirebaseAuthErrorMessage(
+        new Error('AUTH_CURRENT_USER_REQUIRED'),
+        'emailChange',
+      ),
+    ).toBe('Please sign in again before changing your email.');
+  });
 });

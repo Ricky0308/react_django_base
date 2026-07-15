@@ -217,3 +217,38 @@
 - [x] `weak-password` のとき、ユーザー向けエラー表示が出る。
 - [x] `session-login` に rate limit が設定され、短時間の連続試行を 429 で抑止できる。
 - [ ] signup 後にブラウザ再読み込みをしても認証状態が維持される。
+
+## 追加仕様: パスワード再設定とメールアドレス変更
+
+### 目的
+
+- パスワード再設定とメールアドレス変更を、Django ではなくフロントエンドから完結できるようにする。
+- 認証情報の正本は引き続き Firebase Authentication に置き、Django 側では `firebase_uid` ベースの session 認証だけを維持する。
+- ユーザー向けには内部実装を意識させず、ログイン画面と設定画面から自然に操作できるようにする。
+
+### フロー
+
+- パスワード再設定はログイン画面から `forgot-password` 画面へ遷移し、メールアドレス入力後に再設定メールを送る。
+- メールアドレス変更は設定画面の `Security` セクションから行い、現在のパスワードで再認証したうえで確認メールを送る。
+- パスワード再設定もメールアドレス変更も、Django 側に専用 API は追加せず Firebase Web SDK の標準フローを使う。
+- メールアドレス変更の完了は確認メール経由で行い、Django の session cookie 自体は `uid` ベースのため再生成を必須にしない。
+
+### 実装内容
+
+- `frontend/src/pages/ForgotPassword.tsx` を追加し、再設定メール送信画面を実装する。
+- `frontend/src/pages/Login.tsx` にパスワード再設定への導線を追加する。
+- `frontend/src/features/api/authService.ts` に `sendPasswordReset()` を追加する。
+- `frontend/src/features/api/authService.ts` に `requestEmailChange()` を追加する。
+- `requestEmailChange()` は `EmailAuthProvider.credential()` と `reauthenticateWithCredential()` を使って再認証したあと `verifyBeforeUpdateEmail()` を呼ぶ。
+- `frontend/src/components/settings/SecuritySettings.tsx` を追加し、パスワード再設定とメールアドレス変更 UI をまとめる。
+- `frontend/src/pages/Settings.tsx` に `Security` セクションを追加する。
+- ユーザー向けエラー表示は `frontend/src/features/api/firebaseAuthErrors.ts` に寄せて、再ログイン要求やレート制限も自然な文言へ変換する。
+- Django backend には password reset / email change 専用 endpoint を追加しない。
+
+### テスト項目
+
+- [x] パスワード再設定で `sendPasswordResetEmail()` を呼ぶ。
+- [x] メールアドレス変更で `reauthenticateWithCredential()` と `verifyBeforeUpdateEmail()` を順に呼ぶ。
+- [x] メールアドレス変更時に `currentUser` が取得できない場合、ユーザー向けに再ログインを促せる。
+- [ ] `forgot-password` 画面から再設定メール送信後の成功表示を手作業で確認できる。
+- [ ] 設定画面の `Security` セクションからメール変更確認メール送信を手作業で確認できる。
