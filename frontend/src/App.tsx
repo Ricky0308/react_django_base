@@ -6,6 +6,7 @@ import Layout from './Layout';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import ForgotPassword from './pages/ForgotPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import Logout from './pages/Logout';
 import UserList from './pages/UserList';
 import SamplePage from './pages/SamplePage';
@@ -30,6 +31,7 @@ function App() {
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Signup />} />
           <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="verify-email" element={<VerifyEmail />} />
           <Route path="logout" element={<Logout />} />
           <Route path="user-list" element={<UserList />} />
           <Route path="sample" element={<SamplePage />} />

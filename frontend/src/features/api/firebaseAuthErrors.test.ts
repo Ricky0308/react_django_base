@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { getFirebaseAuthErrorMessage } from './firebaseAuthErrors';
+import {
+  getFirebaseAuthErrorMessage,
+  isEmailVerificationRequiredError,
+} from './firebaseAuthErrors';
 
 describe('firebaseAuthErrors', () => {
   it('signup の Firebase エラーコードをユーザー向け文言へ変換する。', () => {
@@ -32,5 +35,13 @@ describe('firebaseAuthErrors', () => {
         'emailChange',
       ),
     ).toBe('Please sign in again before changing your email.');
+  });
+
+  it('未確認メール専用エラーを判定できる。', () => {
+    expect(
+      isEmailVerificationRequiredError({
+        code: 'EMAIL_NOT_VERIFIED',
+      }),
+    ).toBe(true);
   });
 });

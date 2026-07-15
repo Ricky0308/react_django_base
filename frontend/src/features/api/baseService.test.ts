@@ -60,4 +60,26 @@ describe('baseService', () => {
       }),
     );
   });
+
+  it('API エラー時に status と code を保持した例外を投げる。', async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: vi.fn().mockResolvedValue({
+        code: 'EMAIL_NOT_VERIFIED',
+        detail: 'Email verification is required.',
+      }),
+    } as never);
+
+    await expect(
+      baseService.request(API_ENDPOINTS.auth.sessionLogin, {
+        method: 'POST',
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      code: 'EMAIL_NOT_VERIFIED',
+      detail: 'Email verification is required.',
+      message: 'API error: 403',
+    });
+  });
 });

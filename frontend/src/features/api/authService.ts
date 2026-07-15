@@ -4,6 +4,7 @@ import {
   EmailAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  getIdToken,
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -15,6 +16,7 @@ import { loginSuccess, logout as logoutAction } from '../../features/auth/authSl
 import { store } from '../../store';
 import { firebaseApp } from '../../lib/firebase';
 import type { AuthUser } from '../auth/authSlice';
+import { isEmailVerificationRequiredError } from './firebaseAuthErrors';
 
 interface LoginCredentials {
   email: string;
@@ -65,6 +67,11 @@ export const authService = {
       const idToken = await userCredential.user.getIdToken();
       return establishAuthenticatedSession(idToken);
     } catch (error) {
+      if (isEmailVerificationRequiredError(error)) {
+        store.dispatch(logoutAction());
+        throw error;
+      }
+
       await signOut(auth).catch(() => undefined);
       store.dispatch(logoutAction());
       throw error;
@@ -84,6 +91,11 @@ export const authService = {
       const idToken = await userCredential.user.getIdToken();
       return establishAuthenticatedSession(idToken);
     } catch (error) {
+      if (isEmailVerificationRequiredError(error)) {
+        store.dispatch(logoutAction());
+        throw error;
+      }
+
       await signOut(auth).catch(() => undefined);
       store.dispatch(logoutAction());
       throw error;
@@ -137,5 +149,35 @@ export const authService = {
     const credential = EmailAuthProvider.credential(currentUser.email, currentPassword);
     await reauthenticateWithCredential(currentUser, credential);
     await verifyBeforeUpdateEmail(currentUser, newEmail);
+  },
+
+  resendEmailVerification: async () => {
+    const auth = getAuth(firebaseApp);
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      throw new Error('AUTH_CURRENT_USER_REQUIRED');
+    }
+
+    await sendEmailVerification(currentUser);
+  },
+
+  completeVerifiedEmailLogin: async (): Promise<AuthUser> => {
+    const auth = getAuth(firebaseApp);
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      throw new Error('AUTH_CURRENT_USER_REQUIRED');
+    }
+
+    await currentUser.reload();
+    const refreshedUser = auth.currentUser;
+
+    if (!refreshedUser?.emailVerified) {
+      throw { code: 'EMAIL_NOT_VERIFIED' };
+    }
+
+    const idToken = await getIdToken(refreshedUser, true);
+    return establishAuthenticatedSession(idToken);
   },
 };

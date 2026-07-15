@@ -22,6 +22,7 @@ vi.mock('firebase/auth', () => ({
   },
   createUserWithEmailAndPassword: vi.fn(),
   getAuth: vi.fn(),
+  getIdToken: vi.fn(),
   reauthenticateWithCredential: vi.fn(),
   sendEmailVerification: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
@@ -34,6 +35,7 @@ import {
   EmailAuthProvider,
   createUserWithEmailAndPassword,
   getAuth,
+  getIdToken as firebaseGetIdToken,
   reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -51,7 +53,7 @@ describe('authService', () => {
     name: 'firebase-auth',
     currentUser: null,
   };
-  const getIdToken = vi.fn();
+  const userGetIdToken = vi.fn();
 
   beforeEach(() => {
     vi.mocked(getAuth).mockReturnValue(authInstance as never);
@@ -62,6 +64,7 @@ describe('authService', () => {
     vi.mocked(sendPasswordResetEmail).mockReset();
     vi.mocked(signInWithEmailAndPassword).mockReset();
     vi.mocked(signOut).mockReset();
+    vi.mocked(firebaseGetIdToken).mockReset();
     vi.mocked(verifyBeforeUpdateEmail).mockReset();
     vi.mocked(baseService.request).mockReset();
     vi.mocked(store.dispatch).mockReset();
@@ -70,14 +73,14 @@ describe('authService', () => {
     vi.mocked(sendPasswordResetEmail).mockResolvedValue(undefined);
     vi.mocked(reauthenticateWithCredential).mockResolvedValue({} as never);
     vi.mocked(verifyBeforeUpdateEmail).mockResolvedValue(undefined);
-    getIdToken.mockReset();
+    userGetIdToken.mockReset();
     authInstance.currentUser = null;
   });
 
   it('Firebase sign-in の後に session-login API を呼ぶ。', async () => {
-    getIdToken.mockResolvedValue('firebase-id-token');
+    userGetIdToken.mockResolvedValue('firebase-id-token');
     vi.mocked(signInWithEmailAndPassword).mockResolvedValue({
-      user: { getIdToken },
+      user: { getIdToken: userGetIdToken },
     } as never);
     vi.mocked(baseService.request)
       .mockResolvedValueOnce({ firebase_uid: 'firebase-user-1' })
@@ -135,9 +138,31 @@ describe('authService', () => {
     );
   });
 
+  it('未確認メールで session-login が拒否されたときは Firebase signOut を呼ばない。', async () => {
+    userGetIdToken.mockResolvedValue('firebase-id-token');
+    vi.mocked(signInWithEmailAndPassword).mockResolvedValue({
+      user: { getIdToken: userGetIdToken },
+    } as never);
+    vi.mocked(baseService.request).mockRejectedValue({
+      status: 403,
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+
+    await expect(
+      authService.login({
+        email: 'user@example.com',
+        password: 'password',
+      }),
+    ).rejects.toMatchObject({
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it('Firebase signup の後に session-login API を呼ぶ。', async () => {
-    const firebaseUser = { getIdToken };
-    getIdToken.mockResolvedValue('firebase-id-token');
+    const firebaseUser = { getIdToken: userGetIdToken };
+    userGetIdToken.mockResolvedValue('firebase-id-token');
     vi.mocked(createUserWithEmailAndPassword).mockResolvedValue({
       user: firebaseUser,
     } as never);
@@ -261,6 +286,57 @@ describe('authService', () => {
 
     expect(reauthenticateWithCredential).not.toHaveBeenCalled();
     expect(verifyBeforeUpdateEmail).not.toHaveBeenCalled();
+  });
+
+  it('確認メールの再送で sendEmailVerification() を呼ぶ。', async () => {
+    const firebaseUser = { email: 'user@example.com' };
+    authInstance.currentUser = firebaseUser;
+
+    await authService.resendEmailVerification();
+
+    expect(sendEmailVerification).toHaveBeenCalledWith(firebaseUser);
+  });
+
+  it('確認済みメールなら session-login を完了できる。', async () => {
+    const reload = vi.fn().mockResolvedValue(undefined);
+    const firebaseUser = {
+      email: 'user@example.com',
+      emailVerified: true,
+      reload,
+    };
+    authInstance.currentUser = firebaseUser;
+    vi.mocked(firebaseGetIdToken).mockResolvedValue('verified-id-token');
+    vi.mocked(baseService.request)
+      .mockResolvedValueOnce({ firebase_uid: 'firebase-user-1' })
+      .mockResolvedValueOnce({ firebase_uid: 'firebase-user-1' });
+
+    await authService.completeVerifiedEmailLogin();
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(firebaseGetIdToken).toHaveBeenCalledWith(firebaseUser, true);
+    expect(baseService.request).toHaveBeenNthCalledWith(
+      1,
+      API_ENDPOINTS.auth.login,
+      {
+        method: 'POST',
+        body: JSON.stringify({ id_token: 'verified-id-token' }),
+      },
+    );
+  });
+
+  it('まだ未確認なら確認完了ログインを拒否する。', async () => {
+    const reload = vi.fn().mockResolvedValue(undefined);
+    authInstance.currentUser = {
+      email: 'user@example.com',
+      emailVerified: false,
+      reload,
+    };
+
+    await expect(authService.completeVerifiedEmailLogin()).rejects.toMatchObject({
+      code: 'EMAIL_NOT_VERIFIED',
+    });
+
+    expect(baseService.request).not.toHaveBeenCalled();
   });
 
   it('session 系 API endpoint をフロントから参照できる。', () => {

@@ -252,3 +252,40 @@
 - [x] メールアドレス変更時に `currentUser` が取得できない場合、ユーザー向けに再ログインを促せる。
 - [ ] `forgot-password` 画面から再設定メール送信後の成功表示を手作業で確認できる。
 - [ ] 設定画面の `Security` セクションからメール変更確認メール送信を手作業で確認できる。
+
+## 追加仕様: メール確認必須フロー
+
+### 目的
+
+- メール未確認のユーザーはサービスを利用開始できないようにする。
+- ログイン失敗として扱うのではなく、確認待ちの状態であることを分かりやすく案内する。
+- 確認メールの再送と、確認後のログイン完了をフロントエンドから自然に続けられるようにする。
+
+### フロー
+
+- フロントエンドでログインまたはサインアップしたあと、`session-login` を呼ぶ。
+- Django backend は `verify_id_token()` の結果にある `email_verified` を確認する。
+- `email_verified` が `false` の場合、session cookie は発行せず `403 EMAIL_NOT_VERIFIED` を返す。
+- フロントエンドはこのエラーを受けると `/verify-email` へ遷移し、メール確認を促す。
+- `verify-email` 画面では確認メールの再送と、確認完了後の再試行を行えるようにする。
+- 通常 API 側でも `verify_session_cookie()` の結果の `email_verified` を見て、未確認ユーザーを弾く。
+
+### 実装内容
+
+- `backend/authentication/views.py` の `session-login` で `email_verified` を確認する。
+- 未確認メールの場合は `403` と `EMAIL_NOT_VERIFIED` コードを返し、session cookie を発行しない。
+- `backend/authentication/authentication.py` でも `verify_session_cookie()` の `email_verified` を確認する。
+- `frontend/src/features/api/baseService.ts` が `status` `code` `detail` を持つ API エラーを扱えるようにする。
+- `frontend/src/pages/VerifyEmail.tsx` を追加し、確認待ちページを実装する。
+- `frontend/src/pages/Login.tsx` と `frontend/src/pages/Signup.tsx` は `EMAIL_NOT_VERIFIED` を受けたら `verify-email` へ遷移する。
+- `frontend/src/features/api/authService.ts` に確認メール再送と確認後ログイン完了のメソッドを追加する。
+
+### テスト項目
+
+- [x] `session-login` は未確認メールに対して `403 EMAIL_NOT_VERIFIED` を返す。
+- [x] 未確認メールの session cookie は通常 API 認証でも拒否される。
+- [x] フロントエンドは `EMAIL_NOT_VERIFIED` を検知できる。
+- [x] 未確認メール時、Firebase client のサインイン状態は維持して再送処理に使える。
+- [x] `verify-email` 画面から確認メール再送処理を呼べる。
+- [x] メール確認後に `session-login` を完了できる。
+- [ ] 未確認ユーザーで login / signup したとき、`verify-email` 画面へ遷移することを手作業で確認できる。

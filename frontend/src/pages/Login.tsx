@@ -4,7 +4,10 @@ import type React from "react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { authService } from "../features/api/authService"
-import { getFirebaseAuthErrorMessage } from "../features/api/firebaseAuthErrors"
+import {
+  getFirebaseAuthErrorMessage,
+  isEmailVerificationRequiredError,
+} from "../features/api/firebaseAuthErrors"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -23,6 +26,15 @@ const Login: React.FC = () => {
       await authService.login({ email, password })
       navigate("/settings")
     } catch (error) {
+      if (isEmailVerificationRequiredError(error)) {
+        navigate("/verify-email", {
+          state: {
+            email,
+          },
+        })
+        return
+      }
+
       setError(getFirebaseAuthErrorMessage(error, "login"))
     }
   }

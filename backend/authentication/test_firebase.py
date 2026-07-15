@@ -162,7 +162,7 @@ class FirebaseSessionAuthenticationTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """有効な session cookie で request.user を復元できる。"""
-        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         request = self.factory.get("/protected")
         request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "valid-session-cookie"
 
@@ -183,7 +183,7 @@ class FirebaseSessionAuthenticationTests(TestCase):
     ):
         """同じ uid の既存 User があれば再利用する。"""
         self.user_model.objects.create_user(firebase_uid="firebase-user-1")
-        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         request = self.factory.get("/protected")
         request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "valid-session-cookie"
 
@@ -226,6 +226,27 @@ class FirebaseSessionAuthenticationTests(TestCase):
         initialize_firebase_admin_mock.assert_called_once()
         verify_session_cookie_mock.assert_called_once_with("invalid-session-cookie", check_revoked=True)
 
+    @patch("authentication.authentication.initialize_firebase_admin")
+    @patch("authentication.authentication.firebase_auth.verify_session_cookie")
+    def test_unverified_email_cookie_raises_authentication_failed(
+        self,
+        verify_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """メール未確認の session cookie は認証を拒否する。"""
+        verify_session_cookie_mock.return_value = {
+            "uid": "firebase-user-1",
+            "email_verified": False,
+        }
+        request = self.factory.get("/protected")
+        request.COOKIES[settings.FIREBASE_SESSION_COOKIE_NAME] = "valid-session-cookie"
+
+        with self.assertRaises(AuthenticationFailed):
+            self.authentication.authenticate(request)
+
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_session_cookie_mock.assert_called_once_with("valid-session-cookie", check_revoked=True)
+
 
 class FirebaseSessionApiTests(TestCase):
     def setUp(self):
@@ -251,7 +272,7 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """有効な ID token で session cookie を発行できる。"""
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         create_session_cookie_mock.return_value = "firebase-session-cookie"
 
         response = self.client.post(
@@ -282,6 +303,39 @@ class FirebaseSessionApiTests(TestCase):
         )
 
     @patch("authentication.views.initialize_firebase_admin")
+    @patch("authentication.views.firebase_auth.create_session_cookie")
+    @patch("authentication.views.firebase_auth.verify_id_token")
+    def test_session_login_rejects_unverified_email(
+        self,
+        verify_id_token_mock,
+        create_session_cookie_mock,
+        initialize_firebase_admin_mock,
+    ):
+        """メール未確認の ID token には session cookie を発行しない。"""
+        verify_id_token_mock.return_value = {
+            "uid": "firebase-user-1",
+            "email_verified": False,
+        }
+
+        response = self.client.post(
+            self.session_login_url,
+            {"id_token": "valid-id-token"},
+            **self._csrf_headers(),
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.json(),
+            {
+                "code": "EMAIL_NOT_VERIFIED",
+                "detail": "Email verification is required.",
+            },
+        )
+        initialize_firebase_admin_mock.assert_called_once()
+        verify_id_token_mock.assert_called_once_with("valid-id-token")
+        create_session_cookie_mock.assert_not_called()
+
+    @patch("authentication.views.initialize_firebase_admin")
     @patch("authentication.views.firebase_auth.verify_id_token", side_effect=Exception("invalid"))
     def test_session_login_rejects_invalid_id_token(
         self,
@@ -310,7 +364,7 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """session cookie 発行に失敗した場合は 500 を返す。"""
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
 
         response = self.client.post(
             self.session_login_url,
@@ -335,7 +389,7 @@ class FirebaseSessionApiTests(TestCase):
     ):
         """同じ uid の既存 User があれば再利用する。"""
         self.user_model.objects.create_user(firebase_uid="firebase-user-1")
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         create_session_cookie_mock.return_value = "firebase-session-cookie"
 
         response = self.client.post(
@@ -356,7 +410,7 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """認証済みの session-user は firebase_uid を返す。"""
-        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1"}
+        verify_session_cookie_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         self.client.cookies[self.session_cookie_name] = "valid-session-cookie"
 
         response = self.client.get(self.session_user_url)
@@ -393,7 +447,7 @@ class FirebaseSessionApiTests(TestCase):
         initialize_firebase_admin_mock,
     ):
         """session-login は短時間の連続試行を rate limit で抑止する。"""
-        verify_id_token_mock.return_value = {"uid": "firebase-user-1"}
+        verify_id_token_mock.return_value = {"uid": "firebase-user-1", "email_verified": True}
         create_session_cookie_mock.return_value = "firebase-session-cookie"
 
         with patch.dict(

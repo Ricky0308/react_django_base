@@ -63,6 +63,17 @@ class FirebaseSessionLoginView(APIView):
                 {"detail": "Invalid Firebase ID token."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+            
+        print(f"Email verified: {decoded_claims.get('email_verified', False)}")
+
+        if not decoded_claims.get("email_verified", False):
+            return Response(
+                {
+                    "code": "EMAIL_NOT_VERIFIED",
+                    "detail": "Email verification is required.",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         session_cookie_settings = get_firebase_session_cookie_settings()
         try:

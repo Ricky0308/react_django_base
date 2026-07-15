@@ -23,12 +23,15 @@ class FirebaseSessionAuthentication(BaseAuthentication):
         except Exception as exc:
             raise AuthenticationFailed("Invalid Firebase session cookie.") from exc
 
+        if not decoded_claims.get("email_verified", False):
+            raise AuthenticationFailed("Email verification is required.")
+
         firebase_uid = decoded_claims.get("uid")
         if not firebase_uid:
             raise AuthenticationFailed("Firebase session cookie is missing uid.")
 
         user, _ = User.objects.get_or_create(firebase_uid=firebase_uid)
-        return (user, None)
+        return (user, decoded_claims)
 
     def authenticate_header(self, request):
         return get_firebase_session_cookie_settings()["name"]

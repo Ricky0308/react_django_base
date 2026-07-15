@@ -1,6 +1,20 @@
 import { fetchCSRFToken } from './csrfTokenManager';
 import { MESSAGES } from '../../utils/messages';
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  detail?: string;
+
+  constructor(status: number, code?: string, detail?: string) {
+    super(MESSAGES.general.apiError(status));
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
 export const baseService = {
   headers: {
     'Content-Type': 'application/json',
@@ -26,8 +40,21 @@ export const baseService = {
 
   handleResponse: async (response: Response) => {
     if (!response.ok) {
-      throw new Error(MESSAGES.general.apiError(response.status));
+      let payload: { code?: string; detail?: string } | null = null;
+
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      throw new ApiError(response.status, payload?.code, payload?.detail);
     }
+
+    if (response.status === 204) {
+      return null;
+    }
+
     return response.json();
   },
 }; 

@@ -1,6 +1,7 @@
-type AuthFlow = 'login' | 'signup' | 'passwordReset' | 'emailChange';
+type AuthFlow = 'login' | 'signup' | 'passwordReset' | 'emailChange' | 'verifyEmail';
 
 const firebaseErrorMessages: Record<string, string> = {
+  EMAIL_NOT_VERIFIED: 'Please verify your email address before continuing.',
   'auth/email-already-in-use': 'This email address is already in use.',
   'auth/invalid-email': 'Please enter a valid email address.',
   'auth/invalid-credential': 'Invalid email or password.',
@@ -20,6 +21,7 @@ export const getFirebaseAuthErrorMessage = (error: unknown, flow: AuthFlow): str
     signup: 'Failed to create your account.',
     passwordReset: 'Failed to send the reset email.',
     emailChange: 'Failed to start the email change process.',
+    verifyEmail: 'Please verify your email address before continuing.',
   };
 
   const defaultMessage = defaultMessages[flow];
@@ -43,4 +45,13 @@ export const getFirebaseAuthErrorMessage = (error: unknown, flow: AuthFlow): str
   }
 
   return defaultMessage;
+};
+
+export const isEmailVerificationRequiredError = (error: unknown): boolean => {
+  return Boolean(
+    error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    error.code === 'EMAIL_NOT_VERIFIED',
+  );
 };
